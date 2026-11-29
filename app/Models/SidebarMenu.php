@@ -16,11 +16,6 @@ class SidebarMenu extends Model
 
     protected $fillable = ['role_id', 'target_key', 'navigation_group', 'navigation_icon', 'label_en', 'label_km', 'sort_order'];
 
-    public function scopeNavigationOnly(Builder $query): Builder
-    {
-        return $query->where('target_key', 'not like', self::CUSTOM_FORM_TARGET_PREFIX.'%');
-    }
-
     public function scopeShared(Builder $query): Builder
     {
         // Keep one stable editable row for each menu/group; legacy role rows remain intact.

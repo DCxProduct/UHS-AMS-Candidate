@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\SidebarMenu;
 use App\Models\SidebarMenuName;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -26,6 +27,8 @@ class SidebarMenuUrls
             return $this->aliases = [];
         }
         $names = SidebarMenuName::query()->where('target_key', 'like', 'item:%')
+            // Form menus share one route and are distinguished by their query parameters.
+            ->where('target_key', 'not like', SidebarMenu::CUSTOM_FORM_TARGET_PREFIX.'%')
             ->whereNotNull('label_en')->orderBy('target_key')->get();
         if ($names->isEmpty()) {
             return $this->aliases = [];

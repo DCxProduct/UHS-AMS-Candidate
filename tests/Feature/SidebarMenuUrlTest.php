@@ -13,6 +13,7 @@ use App\Models\SidebarMenu;
 use App\Models\User;
 use App\Support\FilamentActionPermissions;
 use App\Support\SidebarMenuUrls;
+use Chanthoeun\FilamentCustomForms\Models\CustomForm;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -104,6 +105,23 @@ class SidebarMenuUrlTest extends TestCase
         $user->update(['is_active' => false]);
         $this->actingAs($user)->get('/overview-area')->assertRedirect('/login');
         $this->assertGuest();
+    }
+
+    public function test_form_menu_names_preserve_each_application_query_and_shared_route(): void
+    {
+        $user = $this->actor();
+        foreach (['Admissions', 'Entrance Exam'] as $name) {
+            $form = CustomForm::query()->create(['name' => $name, 'slug' => uniqid('application-'), 'is_active' => true]);
+            SidebarMenu::create([
+                'role_id' => $user->roles()->first()->id,
+                'target_key' => SidebarMenu::CUSTOM_FORM_TARGET_PREFIX.$form->id,
+                'label_en' => 'Renamed '.$name,
+                'sort_order' => 1,
+            ]);
+            $url = '/custom-form-entries?tableFilters[custom_form_id][value]='.$form->id;
+            $this->assertSame($url, app(SidebarMenuUrls::class)->forUrl($url));
+        }
+        $this->assertNull(app(SidebarMenuUrls::class)->renamedPath('/custom-form-entries'));
     }
 
     public function test_alias_resolution_preserves_post_data_uploads_query_and_original_endpoint(): void
