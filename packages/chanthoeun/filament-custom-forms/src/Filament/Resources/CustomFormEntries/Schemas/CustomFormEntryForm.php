@@ -5,6 +5,7 @@ namespace Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\Sc
 use App\Models\GeoLocation;
 use App\Models\Major;
 use App\Support\CustomFormEntryFiles;
+use App\Support\CustomFormDefaultData;
 use App\Support\CustomFormUploadTypes;
 use App\Support\DatePickerKeyboardInput;
 use App\Support\UserTypeOptions;
@@ -528,6 +529,10 @@ class CustomFormEntryForm
                         if (method_exists($component, 'dehydrated')) {
                             $component->dehydrated(true);
                         }
+                    }
+
+                    if ($component instanceof \Filament\Forms\Components\Field) {
+                        CustomFormDefaultData::apply($component, $type, $options);
                     }
 
                     self::lockComponent($component, $isLocked);

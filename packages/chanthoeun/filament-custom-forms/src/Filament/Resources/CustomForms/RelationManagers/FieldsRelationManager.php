@@ -3,6 +3,7 @@
 namespace Chanthoeun\FilamentCustomForms\Filament\Resources\CustomForms\RelationManagers;
 
 use App\Models\Major;
+use App\Support\CustomFormDefaultData;
 use App\Support\CustomFormUploadTypes;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -140,6 +141,9 @@ class FieldsRelationManager extends RelationManager
                             ->native()
                             ->columnSpan(2)
                             ->live()
+                            ->afterStateUpdated(function ($set): void {
+                                $set('options.default_value', null);
+                            })
                             ->required(fn ($get, ?object $record = null): bool => filled($record) || self::isCreatingMode($get))
                             ->visible(fn ($get, ?object $record = null): bool => filled($record) || self::isCreatingMode($get)),
 
@@ -184,6 +188,50 @@ class FieldsRelationManager extends RelationManager
                             ->visible(fn ($get, ?object $record = null): bool => (filled($record) || self::isCreatingMode($get))
                                 && ! in_array((string) $get('type'), self::CONTAINER_TYPES, true)
                                 && (string) $get('type') !== 'info'),
+
+                        \Filament\Schemas\Components\Section::make(__('filament-custom-forms::fcf.admin.default_data'))
+                            ->columnSpanFull()
+                            ->visible(fn ($get, ?object $record = null): bool => (filled($record) || self::isCreatingMode($get))
+                                && in_array((string) $get('type'), CustomFormDefaultData::TYPES, true))
+                            ->schema(function ($get): array {
+                                $type = (string) $get('type');
+                                $isChoice = in_array($type, self::CHOICE_TYPES, true)
+                                    && blank($get('options.geo_location_type'))
+                                    && blank($get('options.data_source_table'));
+
+                                if ($isChoice) {
+                                    $input = \Filament\Forms\Components\Select::make('options.default_value')
+                                        ->options(fn ($get): array => collect($get('choice_rows') ?? [])
+                                            ->filter(fn ($row): bool => filled($row['key'] ?? null))
+                                            ->mapWithKeys(fn ($row): array => [(string) $row['key'] =>
+                                                (string) ($row['label_'.app()->getLocale()] ?? $row['label_en'] ?? $row['key'])])
+                                            ->all())
+                                        ->multiple(in_array($type, ['checkbox_list', 'multi_select'], true))
+                                        ->native(false);
+                                } elseif (in_array($type, ['boolean', 'toggle', 'checkbox'], true)) {
+                                    $input = \Filament\Forms\Components\Select::make('options.default_value')
+                                        ->options(['1' => __('filament-custom-forms::fcf.admin.yes'), '0' => __('filament-custom-forms::fcf.admin.no')]);
+                                } else {
+                                    $input = \Filament\Forms\Components\TextInput::make('options.default_value');
+
+                                    if (in_array($type, ['number', 'number_input', 'money'], true)) {
+                                        $input->numeric();
+                                    } elseif (in_array($type, ['date', 'date_picker', 'time_picker'], true)) {
+                                        $input->type($type === 'time_picker' ? 'time' : 'date');
+                                    }
+                                }
+
+                                return [
+                                    $input
+                                        ->label(__('filament-custom-forms::fcf.admin.default_value'))
+                                        ->helperText(__('filament-custom-forms::fcf.admin.default_value_help'))
+                                        ->live(onBlur: true),
+                                    \Filament\Forms\Components\Toggle::make('options.is_default_value_locked')
+                                        ->label(__('filament-custom-forms::fcf.admin.lock_default_value'))
+                                        ->helperText(__('filament-custom-forms::fcf.admin.lock_default_value_help'))
+                                        ->default(true),
+                                ];
+                            }),
 
                         \Filament\Schemas\Components\Section::make(__('filament-custom-forms::fcf.admin.field_label_section'))
                             ->columns(2)
@@ -370,6 +418,7 @@ class FieldsRelationManager extends RelationManager
 
                                 \Filament\Forms\Components\Repeater::make('choice_rows')
                                     ->label(__('filament-custom-forms::fcf.admin.select_options'))
+                                    ->live(onBlur: true)
                                     ->visible(function ($get): bool {
                                         return in_array((string) $get('type'), self::CHOICE_TYPES, true)
                                             && blank($get('options.geo_location_type'))
