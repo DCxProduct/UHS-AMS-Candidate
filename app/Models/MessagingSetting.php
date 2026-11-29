@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\MessagingSecret;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
@@ -33,6 +34,8 @@ class MessagingSetting extends Model
      */
     public const SECRETS = ['mail_password', 'plasgate_private_key', 'plasgate_secret'];
 
+    protected $hidden = self::SECRETS;
+
     protected $fillable = [
         'mail_host',
         'mail_port',
@@ -54,9 +57,9 @@ class MessagingSetting extends Model
             'mail_port' => 'integer',
             'forgot_password_email' => 'boolean',
             'forgot_password_sms' => 'boolean',
-            'mail_password' => \App\Casts\MessagingSecret::class,
-            'plasgate_private_key' => \App\Casts\MessagingSecret::class,
-            'plasgate_secret' => \App\Casts\MessagingSecret::class,
+            'mail_password' => MessagingSecret::class,
+            'plasgate_private_key' => MessagingSecret::class,
+            'plasgate_secret' => MessagingSecret::class,
         ];
     }
 

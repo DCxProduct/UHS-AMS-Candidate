@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'clear_data_confirm' => 'This will permanently delete the selected or filtered result records. Deleted results cannot be restored.',
     'model_label' => 'Passed Entrance Exam',
     'plural_model_label' => 'Passed Entrance Exam',
     'list_title' => 'Passed Entrance Exam',

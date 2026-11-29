@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\MessagingSettings\Schemas;
 
+use App\Filament\Admin\Resources\MessagingSettings\Pages\EditMessagingSetting;
 use Closure;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -42,22 +43,22 @@ class MessagingSettingForm
                             ]),
                     ]),
 
-                        Section::make(__('messaging_settings.sections.forgot_password'))
-                            ->schema([
+                Section::make(__('messaging_settings.sections.forgot_password'))
+                    ->schema([
 
-                                Toggle::make('forgot_password_email')
-                                    ->label(__('messaging_settings.fields.forgot_password_email'))
-                                    ->default(true)
-                                    ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
-                                        if (! $value && ! $get('forgot_password_sms')) {
-                                            $fail(__('messaging_settings.validation.forgot_password_one_way'));
-                                        }
-                                    }),
+                        Toggle::make('forgot_password_email')
+                            ->label(__('messaging_settings.fields.forgot_password_email'))
+                            ->default(true)
+                            ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                if (! $value && ! $get('forgot_password_sms')) {
+                                    $fail(__('messaging_settings.validation.forgot_password_one_way'));
+                                }
+                            }),
 
-                                Toggle::make('forgot_password_sms')
-                                    ->label(__('messaging_settings.fields.forgot_password_sms'))
-                                    ->default(true),
-                            ]),
+                        Toggle::make('forgot_password_sms')
+                            ->label(__('messaging_settings.fields.forgot_password_sms'))
+                            ->default(true),
+                    ]),
             ]);
     }
 
@@ -80,6 +81,9 @@ class MessagingSettingForm
         return TextInput::make($column)
             ->label(__('messaging_settings.fields.'.$column))
             ->placeholder(__('messaging_settings.placeholders.'.$column))
+            ->helperText(fn (EditMessagingSetting $livewire): ?string => in_array($column, $livewire->unreadableSecrets, true)
+                ? __('messaging_settings.messages.unreadable_secret')
+                : null)
             ->password()
             ->revealable()
             ->autocomplete('new-password')

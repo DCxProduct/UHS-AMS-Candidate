@@ -16,6 +16,10 @@ class CandidateNumberStorageMigrationTest extends TestCase
 
     public function test_up_is_repeatable_and_preserves_existing_numbers_data_and_sequence_values(): void
     {
+        // Simulate the older schema before result storage depended on candidate_id_year.
+        (require database_path('migrations/2026_11_29_000005_permanently_clear_statistics_records.php'))->down();
+        (require database_path('migrations/2026_11_29_000004_create_candidate_entrance_statistics_table.php'))->down();
+        (require database_path('migrations/2026_11_29_000002_create_separate_exam_result_tables.php'))->down();
         $migration = $this->migration();
         $migration->down();
         $form = $this->form();
@@ -81,6 +85,9 @@ class CandidateNumberStorageMigrationTest extends TestCase
 
     public function test_down_restores_the_old_constraint_without_resetting_numbers_or_sequences_when_safe(): void
     {
+        (require database_path('migrations/2026_11_29_000005_permanently_clear_statistics_records.php'))->down();
+        (require database_path('migrations/2026_11_29_000004_create_candidate_entrance_statistics_table.php'))->down();
+        (require database_path('migrations/2026_11_29_000002_create_separate_exam_result_tables.php'))->down();
         $form = $this->form();
         $this->account($form, $this->user('safe_rollback'), 26, 'BNM-0001');
         $this->sequence($form, 26, 19);

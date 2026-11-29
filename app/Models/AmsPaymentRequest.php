@@ -33,7 +33,7 @@ class AmsPaymentRequest extends Model
             && static::query()->where('custom_form_entry_id', $entryId)->where('payment_status', 'paid')->exists();
     }
 
-    public static function paidForApplicationQuery(): Builder
+    public static function paidForApplicationQuery(string $applicationTable = 'custom_form_entries'): Builder
     {
         if (! Schema::hasColumn('ams_payment_requests', 'payment_status')) {
             return static::query()->fromRaw('(SELECT 1) as unavailable_ams_payment_status')
@@ -41,7 +41,7 @@ class AmsPaymentRequest extends Model
         }
 
         return static::query()->selectRaw('1')
-            ->whereColumn('ams_payment_requests.custom_form_entry_id', 'custom_form_entries.id')
+            ->whereColumn('ams_payment_requests.custom_form_entry_id', $applicationTable.'.id')
             ->where('payment_status', 'paid');
     }
 

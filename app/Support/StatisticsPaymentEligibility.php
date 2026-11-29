@@ -30,18 +30,19 @@ final class StatisticsPaymentEligibility
 
     private static function applyLegacy(Builder $query): Builder
     {
+        $table = $query->getModel()->getTable();
         $payment = Payment::query()
             ->selectRaw("LOWER(COALESCE(status_payt, ''))")
-            ->whereColumn('payments.form_id', 'custom_form_entries.custom_form_id')
+            ->whereColumn('payments.form_id', $table.'.custom_form_id')
             ->latest('id')
             ->limit(1);
 
         if (Schema::hasColumn('payments', 'custom_form_entry_id')) {
-            $payment->whereColumn('payments.custom_form_entry_id', 'custom_form_entries.id');
+            $payment->whereColumn('payments.custom_form_entry_id', $table.'.id');
         } else {
             $ownerColumns = collect(['created_by', 'user_id', 'created_by_id'])
-                ->filter(fn (string $column): bool => Schema::hasColumn('custom_form_entries', $column))
-                ->map(fn (string $column): string => $payment->getGrammar()->wrap('custom_form_entries.'.$column))
+                ->filter(fn (string $column): bool => Schema::hasColumn($table, $column))
+                ->map(fn (string $column): string => $payment->getGrammar()->wrap($table.'.'.$column))
                 ->all();
 
             if ($ownerColumns === []) {
@@ -51,17 +52,17 @@ final class StatisticsPaymentEligibility
             }
         }
 
-        return $query->where(function (Builder $eligible) use ($payment): void {
+        return $query->where(function (Builder $eligible) use ($payment, $table): void {
             if ($payment !== null) {
                 $eligible->where($payment, 'paid');
             } else {
                 $eligible->whereRaw('1 = 0');
             }
 
-            $eligible->orWhereExists(AmsPaymentRequest::paidForApplicationQuery()->toBase());
+            $eligible->orWhereExists(AmsPaymentRequest::paidForApplicationQuery($table)->toBase());
 
-            $eligible->orWhere(function (Builder $reviewed): void {
-                $reviewed->whereIn('custom_form_entries.review_status', ['approved', 'accepted', 'passed'])
+            $eligible->orWhere(function (Builder $reviewed) use ($table): void {
+                $reviewed->whereIn($table.'.review_status', ['approved', 'accepted', 'passed'])
                     ->where(fn (Builder $workflow): Builder => self::withoutPayment($workflow));
             });
         });
@@ -69,7 +70,7 @@ final class StatisticsPaymentEligibility
 
     private static function withoutPayment(Builder $query): Builder
     {
-        if (! Schema::hasColumn('custom_form_entries', 'workflow_snapshot')) {
+        if (! Schema::hasColumn($query->getModel()->getTable(), 'workflow_snapshot')) {
             return self::withoutPaymentInCurrentConfiguration($query);
         }
 

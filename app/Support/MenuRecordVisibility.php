@@ -68,12 +68,18 @@ final class MenuRecordVisibility
     public static function clearRecords(Builder $query, string $flag): int
     {
         $table = $flag === 'hidden_from_statistics' ? 'candidate_exit_statistics' : 'custom_form_entries';
+        $menuTable = match ($flag) {
+            'hidden_from_review_applications' => 'candidate_entrance_statistics',
+            'hidden_from_exam_results' => 'exam_results',
+            'hidden_from_exit_exam_results' => 'exit_exam_results',
+            default => null,
+        };
 
-        if ($query->getModel()->getTable() !== $table) {
+        if ($query->getModel()->getTable() !== $table && $query->getModel()->getTable() !== $menuTable) {
             throw new InvalidArgumentException('Unexpected table for menu: '.$flag);
         }
 
-        return self::clearColumn($query, self::deletionColumn($flag));
+        return self::clearColumn($query, self::deletionColumn($flag), $table);
     }
 
     public static function clearPayments(Builder $query): int
@@ -85,14 +91,14 @@ final class MenuRecordVisibility
         return self::clearColumn($query, 'records_cleared_at');
     }
 
-    private static function clearColumn(Builder $query, string $column): int
+    private static function clearColumn(Builder $query, string $column, ?string $storageTable = null): int
     {
-        return DB::transaction(function () use ($query, $column): int {
+        return DB::transaction(function () use ($query, $column, $storageTable): int {
             $model = $query->getModel();
             $ids = (clone $query)->reorder()->pluck($model->getQualifiedKeyName())->all();
 
             // Mark this menu only, without model events or changes to payment/workflow facts.
-            return DB::table($model->getTable())->whereIntegerInRaw($model->getKeyName(), $ids)
+            return DB::table($storageTable ?? $model->getTable())->whereIntegerInRaw($model->getKeyName(), $ids)
                 ->whereNull($column)->update([$column => now()]);
         });
     }

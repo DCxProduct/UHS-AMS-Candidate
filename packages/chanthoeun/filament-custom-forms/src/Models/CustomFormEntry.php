@@ -24,6 +24,7 @@ class CustomFormEntry extends Model
         'form_entries_deleted_at' => 'datetime',
         'payment_status_lists_deleted_at' => 'datetime',
         'entrance_statistics_deleted_at' => 'datetime',
+        'exit_statistics_deleted_at' => 'datetime',
         'passed_entrance_deleted_at' => 'datetime',
         'passed_exit_deleted_at' => 'datetime',
     ];

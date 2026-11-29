@@ -19,14 +19,13 @@ use App\Support\FilamentActionPermissions;
 use App\Support\FormEntryData;
 use App\Support\LocalizedDate;
 use App\Support\LocalizedNumber;
-use App\Support\MenuRecordVisibility;
 use App\Support\PassedResultMenuOptions;
+use App\Support\PassedResultQuery;
+use App\Support\PassedResultStorage;
 use App\Support\TableFilterOptions;
 use App\Support\UserTypeOptions;
 use App\Support\WorkflowActionFeedback;
 use App\Support\WorkflowButtons;
-use App\Support\WorkflowPassedResultRouting;
-use App\Support\WorkflowProgressQuery;
 use App\Support\WorkflowStageMessages;
 use App\Support\WorkflowStageProgression;
 use Carbon\Carbon;
@@ -229,7 +228,7 @@ class ExamResultsTable
                         if ($sent) {
                             WorkflowActionFeedback::send(
                                 Notification::make()->success(),
-                                WorkflowActionFeedback::title($record->fresh(), 'completed', __('exam_results.notification_sent'), notificationStage: $notificationStage),
+                                WorkflowActionFeedback::title(PassedResultStorage::application($record)->fresh(), 'completed', __('exam_results.notification_sent'), notificationStage: $notificationStage),
                             );
                         } elseif ($resultMenu === PassedResultMenuOptions::EXAM_RESULTS && ! self::hasStudentPassedNotification($record, $resultMenu)) {
                             Notification::make()->title(__('exam_results.confirmed_notification_pending'))->warning()->persistent()
@@ -314,7 +313,7 @@ class ExamResultsTable
         }
 
         $query = $resource::getEloquentQuery()->reorder()->with('customForm');
-        if ($resultMenu !== PassedResultMenuOptions::EXAM_RESULTS && Schema::hasColumn('custom_form_entries', 'workflow_snapshot')) {
+        if ($resultMenu !== PassedResultMenuOptions::EXAM_RESULTS && Schema::hasColumn($query->getModel()->getTable(), 'workflow_snapshot')) {
             $query->where(fn (Builder $query): Builder => $query
                 ->where('workflow_snapshot->has_workflow', true)
                 ->orWhereNull('workflow_snapshot'));
@@ -407,6 +406,8 @@ class ExamResultsTable
         string $action = 'notify_student',
         bool $skipUnauthorized = false,
     ): bool {
+        $record = PassedResultStorage::application($record);
+
         return DB::transaction(function () use ($record, $resultMenu, $action, $skipUnauthorized): bool {
             $current = $record->newQuery()->lockForUpdate()->find($record->getKey());
             if ($current === null) {
@@ -850,7 +851,7 @@ class ExamResultsTable
     public static function hasUnsentPassedNotifications(string $resultMenu = PassedResultMenuOptions::EXAM_RESULTS): bool
     {
         return self::applyPassedResultMenuFilter(
-            query: CustomFormEntry::query()->with(['creator', 'customForm']),
+            query: PassedResultStorage::query($resultMenu)->with(['creator', 'customForm']),
             resultMenu: $resultMenu,
             hiddenFlag: null,
         )
@@ -992,44 +993,7 @@ class ExamResultsTable
         string $resultMenu = PassedResultMenuOptions::EXAM_RESULTS,
         ?string $hiddenFlag = null,
     ): Builder {
-        $resultMenu = PassedResultMenuOptions::normalize($resultMenu);
-
-        WorkflowPassedResultRouting::apply($query, $resultMenu)
-            ->where(function (Builder $query): void {
-                $query->where(fn (Builder $legacy): Builder => WorkflowProgressQuery::legacy($legacy)
-                    ->where('data->candidate_status', 'passed'))
-                    ->orWhere(function (Builder $ordered): void {
-                        WorkflowProgressQuery::ordered($ordered)
-                            ->where(function (Builder $eligible): void {
-                                $eligible->where(function (Builder $current): void {
-                                    $current->where('data->workflow_progress->current_type', WorkflowStageType::Completed->value)
-                                        ->where('data->workflow_progress->submitted', true)
-                                        ->where('data->workflow_progress->finished', false)
-                                        ->where(fn (Builder $status): Builder => $status->whereNull('review_status')
-                                            ->orWhereNotIn('review_status', ['draft', 'rejected', 'failed']))
-                                        ->where(fn (Builder $status): Builder => $status->whereNull('data->registration_status')
-                                            ->orWhereNotIn('data->registration_status', ['draft', 'rejected', 'failed']))
-                                        ->where(fn (Builder $status): Builder => $status->whereNull('data->candidate_status')
-                                            ->orWhereNotIn('data->candidate_status', ['draft', 'rejected', 'failed']));
-                                })->orWhere(function (Builder $finished): void {
-                                    $finished->where('data->candidate_status', 'passed')
-                                        ->where(fn (Builder $progress): Builder => $progress
-                                            ->where('data->workflow_progress->ready_for_final', true)
-                                            ->orWhere('data->workflow_progress->finished', true));
-                                });
-                            });
-                    });
-            })
-            ->whereHas('customForm', function (Builder $query): void {
-                $query->where('is_active', true)
-                    ->where('slug', '!=', 'profile');
-            });
-
-        if ($hiddenFlag) {
-            MenuRecordVisibility::visible($query, $hiddenFlag);
-        }
-
-        return $query;
+        return PassedResultQuery::apply($query, $resultMenu, $hiddenFlag);
     }
 
     protected static function recordFormTypeLabel(CustomFormEntry $record): string

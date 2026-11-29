@@ -7,7 +7,7 @@ use App\Filament\Admin\Resources\ExamResults\Tables\ExamResultsTable;
 use App\Services\AmsSelectionResultSync;
 use App\Support\AuditLogger;
 use App\Support\FilamentActionPermissions;
-use App\Support\MenuRecordVisibility;
+use App\Support\PassedResultStorage;
 use App\Support\WorkflowActionFeedback;
 use Carbon\Carbon;
 use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
@@ -87,7 +87,7 @@ class ListExamResults extends ListRecords
                 ->visible(fn (): bool => FilamentActionPermissions::canForResource(static::getResource(), 'clear_data'))
                 ->requiresConfirmation()
                 ->modalHeading(__('app.clear_data'))
-                ->modalDescription(__('app.clear_data_menu_confirm'))
+                ->modalDescription(__('exam_results.clear_data_confirm'))
                 ->modalSubmitActionLabel(__('app.clear_data'))
                 ->modalCancelActionLabel(__('app.cancel'))
                 ->alpineClickHandler(<<<'JS'
@@ -290,7 +290,7 @@ class ListExamResults extends ListRecords
 
             $records = $query->get();
         } elseif (filled($selectedRecordKeys)) {
-            $records = CustomFormEntry::query()
+            $records = static::getResource()::getEloquentQuery()
                 ->with('creator')
                 ->whereKey($selectedRecordKeys)
                 ->get();
@@ -325,12 +325,12 @@ class ListExamResults extends ListRecords
             $isTrackingDeselectedRecords,
             $deselectedRecordKeys,
         );
-        $count = MenuRecordVisibility::clearRecords($query, static::getResource()::HIDDEN_FLAG);
+        $count = PassedResultStorage::clear($query, static::getResource()::getResultMenuTarget());
 
         AuditLogger::log(
             action: 'cleared',
-            description: 'Cleared '.static::getResource()::getResultModuleLabel().' from this list ('.$count.' records)',
-            metadata: ['module' => static::getResource()::getResultModuleLabel(), 'menu_only' => true],
+            description: 'Permanently cleared '.static::getResource()::getResultModuleLabel().' result data ('.$count.' records)',
+            metadata: ['module' => static::getResource()::getResultModuleLabel(), 'permanent' => true],
         );
 
         $this->selectedTableRecords = [];

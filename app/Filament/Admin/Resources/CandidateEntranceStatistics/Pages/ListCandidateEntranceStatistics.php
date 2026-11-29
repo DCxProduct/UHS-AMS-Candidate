@@ -8,8 +8,9 @@ use App\Services\CandidateStatisticsImportService;
 use App\Support\AuditLogger;
 use App\Support\CandidateStatisticsImportForm;
 use App\Support\FilamentActionPermissions;
-use App\Support\MenuRecordVisibility;
 use App\Support\SpreadsheetRowReader;
+use App\Support\StatisticsMenuOptions;
+use App\Support\StatisticsRecordStorage;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -127,7 +128,7 @@ class ListCandidateEntranceStatistics extends ListRecords
                 ->visible(fn (): bool => FilamentActionPermissions::canForResource(CandidateEntranceStatisticResource::class, 'clear_data'))
                 ->requiresConfirmation()
                 ->modalHeading(__('app.clear_data'))
-                ->modalDescription(__('app.clear_data_menu_confirm'))
+                ->modalDescription(__('app.clear_statistics_permanently_confirm'))
                 ->modalSubmitActionLabel(__('app.clear_data'))
                 ->modalCancelActionLabel(__('app.cancel'))
                 ->alpineClickHandler(<<<'JS'
@@ -208,12 +209,12 @@ class ListCandidateEntranceStatistics extends ListRecords
             $isTrackingDeselectedRecords,
             $deselectedRecordKeys,
         );
-        $count = MenuRecordVisibility::clearRecords($query, CandidateEntranceStatisticResource::HIDDEN_FLAG);
+        $count = StatisticsRecordStorage::clear($query, StatisticsMenuOptions::ENTRANCE_EXAM_STATISTICS);
 
         AuditLogger::log(
             action: 'cleared',
-            description: 'Cleared Entrance Exam Statistics from this list ('.$count.' records)',
-            metadata: ['module' => 'Entrance Exam Statistics', 'menu_only' => true],
+            description: 'Permanently cleared Entrance Exam Statistics data ('.$count.' records)',
+            metadata: ['module' => 'Entrance Exam Statistics', 'permanent' => true],
         );
 
         $this->selectedTableRecords = [];

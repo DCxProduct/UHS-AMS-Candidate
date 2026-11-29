@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\FilamentActionPermissions;
 use App\Support\PlasGateSms;
 use Filament\Facades\Filament;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +63,6 @@ class MessagingSettingTest extends TestCase
         $this->assertSame('new-app-password', config('mail.mailers.smtp.password'));
         $this->assertSame('new-private-key', config('services.plasgate.private_key'));
         $this->assertSame('UHS', config('services.plasgate.sender'));
-
 
         $this->assertSame('env@example.test', config('mail.from.address'));
         $this->assertSame('env-secret', config('services.plasgate.secret'));
@@ -133,6 +133,59 @@ class MessagingSettingTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertNull($settings->refresh()->getRawOriginal('plasgate_secret'));
+    }
+
+    public function test_unreadable_secrets_do_not_break_the_page_or_get_erased_by_unrelated_edits(): void
+    {
+        $this->actingAs($this->admin);
+        app()->setLocale('en');
+        $settings = MessagingSetting::singleton();
+        $oldEncrypter = new Encrypter(random_bytes(32), 'AES-256-CBC');
+        $encrypted = [];
+        foreach (MessagingSetting::SECRETS as $column) {
+            $encrypted[$column] = $oldEncrypter->encryptString('old-'.$column);
+        }
+        DB::table('messaging_settings')->where('id', $settings->id)->update($encrypted);
+
+        $this->get(MessagingSettingResource::getUrl('edit', ['record' => $settings]))->assertOk();
+
+        Livewire::test(EditMessagingSetting::class, ['record' => $settings->getRouteKey()])
+            ->assertSchemaStateSet(array_fill_keys(MessagingSetting::SECRETS, null))
+            ->assertSee(__('messaging_settings.messages.unreadable_secret'))
+            ->fillForm(['plasgate_sender' => 'Updated'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('messaging_settings', ['id' => $settings->id, 'plasgate_sender' => 'Updated', ...$encrypted]);
+
+        Livewire::test(EditMessagingSetting::class, ['record' => $settings->getRouteKey()])
+            ->fillForm(['mail_password' => 'replacement-password'])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertSchemaStateSet(['mail_password' => 'replacement-password']);
+
+        $this->assertSame('replacement-password', $settings->fresh()->mail_password);
+        $this->assertSame($encrypted['plasgate_secret'], $settings->fresh()->getRawOriginal('plasgate_secret'));
+    }
+
+    public function test_previous_messaging_key_recovers_saved_credentials(): void
+    {
+        $key = random_bytes(32);
+        $oldEncrypter = new Encrypter($key, 'AES-256-CBC');
+        $settings = MessagingSetting::singleton();
+        DB::table('messaging_settings')->where('id', $settings->id)->update([
+            'mail_password' => $oldEncrypter->encryptString('old-password'),
+        ]);
+        config(['services.messaging.previous_keys' => ['base64:'.base64_encode($key)]]);
+
+        $this->actingAs($this->admin);
+        Livewire::test(EditMessagingSetting::class, ['record' => $settings->getRouteKey()])
+            ->assertSchemaStateSet(['mail_password' => 'old-password'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        config(['services.messaging.previous_keys' => []]);
+        $this->assertSame('old-password', $settings->fresh()->mail_password);
     }
 
     public function test_sms_otp_is_sent_with_the_saved_plasgate_keys(): void
@@ -215,13 +268,11 @@ class MessagingSettingTest extends TestCase
         auth()->logout();
         $this->flushSession();
 
-
         $this->get(route('student.password.request', ['method' => 'phone']))
             ->assertOk()
             ->assertSee('action="'.route('student.password.email').'"', false)
             ->assertDontSee('action="'.route('student.password.phone').'"', false)
             ->assertDontSee(route('student.password.request', ['method' => 'phone']), false);
-
 
         $this->post(route('student.password.phone'), ['phone' => '015916217'])->assertNotFound();
         $this->get(route('student.password.phone.verify', ['phone' => '015916217']))->assertNotFound();
@@ -273,7 +324,6 @@ class MessagingSettingTest extends TestCase
             ->assertHasFormErrors(['forgot_password_email']);
 
         $this->assertTrue(MessagingSetting::forgotPasswordByEmail());
-
 
         MessagingSetting::singleton()->update(['forgot_password_email' => false, 'forgot_password_sms' => false]);
         $this->assertTrue(MessagingSetting::forgotPasswordByEmail());

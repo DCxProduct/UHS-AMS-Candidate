@@ -5,11 +5,7 @@ namespace App\Filament\Admin\Resources\CandidateEntranceStatistics;
 use App\Filament\Admin\Resources\CandidateEntranceStatistics\Tables\CandidateEntranceStatisticsTable;
 use App\Filament\Concerns\AdminOnly;
 use App\Models\CandidateEntranceStatistic;
-use App\Support\MenuRecordVisibility;
-use App\Support\StatisticsMenuOptions;
-use App\Support\StatisticsPaymentEligibility;
-use App\Support\WorkflowProgressQuery;
-use App\Support\WorkflowStatisticsRouting;
+use App\Support\EntranceStatisticsQuery;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -71,32 +67,7 @@ class CandidateEntranceStatisticResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return StatisticsPaymentEligibility::apply(parent::getEloquentQuery())
-            ->tap(fn (Builder $query): Builder => WorkflowStatisticsRouting::apply($query, StatisticsMenuOptions::ENTRANCE_EXAM_STATISTICS))
-            ->with([
-                'creator',
-                'customForm',
-            ])
-            ->whereHas('customForm', function (Builder $query): void {
-                $query->where('is_active', true)
-                    ->where('slug', '!=', 'profile');
-            })
-            ->where(function (Builder $query): void {
-                $query->where(fn (Builder $ordered): Builder => WorkflowProgressQuery::ordered($ordered))
-                    ->orWhere(function (Builder $legacy): void {
-                        WorkflowProgressQuery::legacy($legacy)
-                            ->whereIn('review_status', ['accepted', 'approved', 'passed']);
-                    });
-            })
-            ->where(function (Builder $query): void {
-                $query
-                    ->whereNull('data->candidate_status')
-                    ->orWhere('data->candidate_status', '')
-                    ->orWhere('data->candidate_status', 'pending')
-                    ->orWhere('data->candidate_status', 'passed');
-            })
-            ->tap(fn (Builder $query): Builder => MenuRecordVisibility::visible($query, static::HIDDEN_FLAG))
-            ->latest('id');
+        return EntranceStatisticsQuery::apply(parent::getEloquentQuery());
     }
 
     public static function form(Schema $schema): Schema
