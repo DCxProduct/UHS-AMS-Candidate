@@ -7,6 +7,7 @@ use App\Models\SidebarMenu;
 use App\Models\SidebarMenuName;
 use App\Models\User;
 use Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\CustomFormEntryResource;
+use Chanthoeun\FilamentCustomForms\Models\CustomForm;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
@@ -69,6 +70,9 @@ class SidebarNavigation
 
         $catalog = [];
         $panel = Filament::getCurrentOrDefaultPanel();
+        $forms = Schema::hasTable('custom_forms')
+            ? CustomForm::query()->where('is_active', true)->whereNotNull('name')->get()
+            : collect();
         $originalLocale = app()->getLocale();
         try {
             foreach (['en', 'km'] as $locale) {
@@ -88,6 +92,19 @@ class SidebarNavigation
                     foreach ($class::getNavigationItems() as $item) {
                         $this->addItem($catalog, $item, $locale);
                     }
+                }
+                // Catalog every active form, including targets hidden from the current role.
+                // Filament still decides which links each user can actually access.
+                foreach ($forms as $form) {
+                    $this->addItem($catalog, NavigationItem::make('custom-form-entry-'.$form->id)
+                        ->key('custom-form-entry-'.$form->id)
+                        ->label(CustomFormEntryResource::getNavigationTitle($form))
+                        ->group(__('navigation.groups.form_entry'))
+                        ->icon(CustomFormEntryResource::getDynamicFormIcon($form))
+                        ->sort(CustomFormEntryResource::getFormSortNumber($form))
+                        ->url(CustomFormEntryResource::getUrl('index', [
+                            'tableFilters' => ['custom_form_id' => ['value' => $form->id]],
+                        ])), $locale);
                 }
             }
         } finally {
@@ -183,7 +200,7 @@ class SidebarNavigation
     public function names(): Collection
     {
         return Schema::hasTable('sidebar_menu_names')
-            ? SidebarMenuName::query()->where('target_key', 'not like', SidebarMenu::CUSTOM_FORM_TARGET_PREFIX.'%')->get()->keyBy('target_key')
+            ? SidebarMenuName::query()->get()->keyBy('target_key')
             : collect();
     }
 
@@ -367,7 +384,7 @@ class SidebarNavigation
 
     public function sharedSettings(): Collection
     {
-        return SidebarMenu::query()->navigationOnly()->shared()->get()->keyBy('target_key');
+        return SidebarMenu::query()->shared()->get()->keyBy('target_key');
     }
 
     private function orderedGroupKeys(Collection $settings): array
@@ -390,7 +407,7 @@ class SidebarNavigation
 
     private function orderedSharedRecords(): Collection
     {
-        return $this->orderTableQuery(SidebarMenu::query()->navigationOnly()->shared())->get();
+        return $this->orderTableQuery(SidebarMenu::query()->shared())->get();
     }
 
     public function displayPosition(SidebarMenu $record): int
@@ -439,7 +456,7 @@ class SidebarNavigation
         Gate::authorize('update', $record);
 
         return DB::transaction(function () use ($record, $data): SidebarMenu {
-            $locked = SidebarMenu::query()->navigationOnly()->lockForUpdate()->get()->keyBy('id');
+            $locked = SidebarMenu::query()->lockForUpdate()->get()->keyBy('id');
             $current = $locked->get($record->id);
             abort_unless($current, 404);
             $oldBucket = $this->reorderBucket($current);
@@ -510,7 +527,7 @@ class SidebarNavigation
         $ids = array_values(array_unique(array_map('strval', $order)));
         abort_if(count($ids) !== count($order) || count($ids) > 1000, 422);
         DB::transaction(function () use ($ids, $draggedRecordKey): void {
-            $records = SidebarMenu::query()->navigationOnly()->shared()->whereIn('id', $ids)->lockForUpdate()->get()->keyBy('id');
+            $records = SidebarMenu::query()->shared()->whereIn('id', $ids)->lockForUpdate()->get()->keyBy('id');
             abort_unless($records->count() === count($ids), 422);
             if ($draggedRecordKey !== null) {
                 abort_unless($records->has($draggedRecordKey), 422);
@@ -530,6 +547,35 @@ class SidebarNavigation
     {
         $record->update($layout);
         SidebarMenu::query()->where('target_key', $record->target_key)->whereKeyNot($record->id)->update($layout);
+    }
+
+    public function synchronizeDefaults(): int
+    {
+        abort_unless(auth()->user()?->hasEffectiveRole('admin'), 403);
+        Gate::authorize('viewAny', SidebarMenu::class);
+        $role = Role::query()->where('guard_name', 'web')->where('name', 'admin')->firstOrFail();
+        $groupSort = array_flip(array_map(fn (string $key): string => 'group:'.$key, $this->defaultGroupOrder()));
+
+        return DB::transaction(function () use ($role, $groupSort): int {
+            // Lock the storage role so concurrent visits do not create duplicate defaults.
+            Role::query()->whereKey($role->id)->lockForUpdate()->firstOrFail();
+            $existing = $this->sharedSettings();
+            $created = 0;
+            foreach ($this->catalog() as $key => $target) {
+                if ($existing->has($key)) {
+                    continue;
+                }
+                SidebarMenu::query()->create([
+                    'role_id' => $role->id,
+                    'target_key' => $key,
+                    // Empty overrides keep original names live until edited in this screen.
+                    'sort_order' => isset($groupSort[$key]) ? $groupSort[$key] + 1 : $target['sort_order'],
+                ]);
+                $created++;
+            }
+
+            return $created;
+        });
     }
 
     public function populateForRole(int $roleId): int

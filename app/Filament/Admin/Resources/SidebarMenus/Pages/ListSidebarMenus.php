@@ -16,6 +16,15 @@ class ListSidebarMenus extends ListRecords
 {
     protected static string $resource = SidebarMenuResource::class;
 
+    public function mount(): void
+    {
+        parent::mount();
+
+        if (auth()->user()?->hasEffectiveRole('admin')) {
+            app(SidebarNavigation::class)->synchronizeDefaults();
+        }
+    }
+
     public function getTitle(): string
     {
         return app(SidebarNavigation::class)->targetLabel('item:'.static::getResource());

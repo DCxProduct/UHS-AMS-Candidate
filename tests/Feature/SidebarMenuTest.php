@@ -19,7 +19,6 @@ use App\Support\SidebarMenuIcons;
 use App\Support\SidebarNavigation;
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Resources\Roles\Pages\EditRole;
-use Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\CustomFormEntryResource;
 use Chanthoeun\FilamentCustomForms\Models\CustomForm;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -70,7 +69,7 @@ class SidebarMenuTest extends TestCase
         $this->assertSame('Updated overview', $record->fresh()->label_en);
         Livewire::test(ListSidebarMenus::class)->assertActionHidden('create')
             ->assertActionHidden(TestAction::make('delete')->table($record));
-        $heading = $this->setting($role, 'group:dashboard');
+        $heading = SidebarMenu::query()->where('target_key', 'group:dashboard')->sole();
         Livewire::test(ListSidebarMenus::class)->set('activeTab', 'groups')
             ->assertActionVisible('create')
             ->assertActionHidden(TestAction::make('delete')->table($heading));
@@ -521,10 +520,11 @@ class SidebarMenuTest extends TestCase
         $this->assertSame([], $component->instance()->getTable()->getFilters());
         $this->assertEmpty($component->get('tableFilters'));
         $this->assertNull($component->instance()->getTable()->getDescription());
-        $this->assertSame(2, SidebarMenu::query()->count());
+        $this->assertSame(count(app(SidebarNavigation::class)->catalog()), SidebarMenuResource::getEloquentQuery()->count());
+        $this->assertSame($other->id, $b->fresh()->role_id);
     }
 
-    public function test_populating_sidebar_adds_system_menus_and_groups_but_excludes_custom_forms(): void
+    public function test_populating_sidebar_adds_system_menus_groups_and_active_custom_forms(): void
     {
         $admin = $this->actor('admin');
         $role = $admin->roles()->first();
@@ -537,18 +537,18 @@ class SidebarMenuTest extends TestCase
         $created = $service->populateForRole($role->id);
         $this->assertSame(count($catalog) - 1, $created);
         $this->assertEqualsCanonicalizing(array_keys($catalog), SidebarMenu::query()->where('role_id', $role->id)->pluck('target_key')->all());
-        $this->assertDatabaseMissing('sidebar_menus', ['target_key' => 'item:custom-form-entry-'.$form->id]);
-        $this->assertArrayNotHasKey('item:custom-form-entry-'.$form->id, $catalog);
+        $this->assertDatabaseHas('sidebar_menus', ['target_key' => 'item:custom-form-entry-'.$form->id]);
+        $this->assertArrayHasKey('item:custom-form-entry-'.$form->id, $catalog);
         $this->assertDatabaseMissing('sidebar_menus', ['target_key' => 'item:custom-form-entry-'.$inactive->id]);
         $this->assertDatabaseHas('sidebar_menus', ['target_key' => 'group:settings']);
         $this->assertDatabaseHas('sidebar_menus', ['target_key' => 'item:'.SidebarMenuResource::class]);
         $this->assertSame('Dashboard Candidate', $saved->fresh()->label_en);
         $this->assertSame(77, $saved->fresh()->sort_order);
         $this->assertSame(0, $service->populateForRole($role->id));
-        // The table does not recreate a deleted configuration on the next visit.
+        // Missing defaults are restored on the next administrator visit.
         $saved->delete();
         Livewire::test(ListSidebarMenus::class)->assertSuccessful();
-        $this->assertModelMissing($saved);
+        $this->assertDatabaseHas('sidebar_menus', ['target_key' => $dashboardKey, 'label_en' => 'Dashboard Candidate']);
     }
 
     public function test_reordering_is_shared_across_roles_and_does_not_duplicate_table_rows(): void
@@ -573,42 +573,67 @@ class SidebarMenuTest extends TestCase
         $this->assertSame(10, $a->fresh()->sort_order);
     }
 
-    public function test_custom_form_menus_are_not_managed_here_and_follow_custom_form_names_and_order(): void
+    public function test_custom_form_menus_can_be_edited_moved_and_reordered_without_changing_access_or_links(): void
     {
         $admin = $this->actor('admin');
-        $role = $admin->roles()->first();
-        $form = CustomForm::query()->create(['name' => 'Original form', 'slug' => 'sidebar-form', 'is_active' => true, 'display_order' => 4]);
+        $form = CustomForm::query()->create(['name' => json_encode(['en' => 'Original form', 'km' => 'ពាក្យស្នើសុំ']), 'slug' => 'sidebar-form', 'is_active' => true, 'display_order' => 4]);
         $key = 'item:custom-form-entry-'.$form->id;
-        $legacy = $this->setting($role, $key, ['label_en' => 'Old sidebar override', 'label_km' => 'ឈ្មោះចាស់', 'sort_order' => -1000]);
-        $heading = $this->setting($role, 'group:form_entry');
-        $dashboard = $this->setting($role, 'item:'.Dashboard::class);
         $service = app(SidebarNavigation::class);
-        $this->assertArrayNotHasKey($key, $service->catalog());
-        $this->assertArrayNotHasKey($key, $service->menuOptions('group:form_entry'));
-        Livewire::test(ListSidebarMenus::class)->assertCanSeeTableRecords([$dashboard])
-            ->assertCanNotSeeTableRecords([$legacy])
-            ->set('activeTab', 'groups')->assertCanSeeTableRecords([$heading]);
-        Livewire::test(EditSidebarMenu::class, ['record' => $legacy->id])->assertNotFound();
-        Livewire::test(ListSidebarMenus::class)->call('reorderTable', [$legacy->id], $legacy->id)->assertStatus(422);
-
-        $form->update(['name' => json_encode(['en' => 'Updated application', 'km' => 'ពាក្យស្នើសុំថ្មី']), 'display_order' => 9]);
-        foreach (['en' => 'Updated application', 'km' => 'ពាក្យស្នើសុំថ្មី'] as $locale => $label) {
+        Livewire::test(ListSidebarMenus::class)->assertSuccessful();
+        $menu = SidebarMenu::query()->where('target_key', $key)->sole();
+        $this->assertArrayHasKey($key, $service->menuOptions('group:form_entry'));
+        Livewire::test(ListSidebarMenus::class)->assertCanSeeTableRecords([$menu]);
+        Livewire::test(EditSidebarMenu::class, ['record' => $menu->id])
+            ->fillForm(['label_en' => 'Admission applications', 'label_km' => 'ពាក្យស្នើសុំថ្មី', 'navigation_group' => 'group:cashier', 'navigation_icon' => 'heroicon-o-academic-cap', 'sort_order' => 1])
+            ->call('save')->assertHasNoFormErrors();
+        Livewire::test(ListSidebarMenus::class)->call('reorderTable', [$menu->id], $menu->id)->assertSuccessful();
+        foreach (['en' => 'Admission applications', 'km' => 'ពាក្យស្នើសុំថ្មី'] as $locale => $label) {
             app()->setLocale($locale);
-            $items = $service->apply([
+            $groups = $service->apply([
                 NavigationGroup::make(__('navigation.groups.form_entry'))->items([
-                    NavigationItem::make(CustomFormEntryResource::getNavigationTitle($form))
-                        ->key('custom-form-entry-'.$form->id)->url('/current-form')->sort(CustomFormEntryResource::getFormSortNumber($form)),
-                    NavigationItem::make('Other application')->key('custom-form-entry-other')->url('/other-form')->sort(1),
+                    NavigationItem::make('Original form')->key('custom-form-entry-'.$form->id)
+                        ->url('/custom-form-entries?form_id='.$form->id)->badge('8')->sort(4),
                 ]),
-            ], $admin)[0]->getItems();
-            $this->assertSame('/other-form', $items[0]->getUrl());
-            $this->assertSame($label, $items[1]->getLabel());
-            $this->assertSame('/current-form', $items[1]->getUrl());
-            $this->assertSame(9, $items[1]->getSort());
+            ], $admin);
+            $this->assertCount(1, $groups);
+            $this->assertSame(__('navigation.groups.cashier'), $groups[0]->getLabel());
+            $item = $groups[0]->getItems()[0];
+            $this->assertSame($label, $item->getLabel());
+            $this->assertSame('heroicon-o-academic-cap', $item->getIcon());
+            $this->assertSame('/custom-form-entries?form_id='.$form->id, $item->getUrl());
+            $this->assertSame('8', $item->getBadge());
         }
-        // Existing configuration is left intact; forms and submissions are never deleted.
-        $this->assertModelExists($form);
-        $this->assertSame(-1000, $legacy->fresh()->sort_order);
+        $viewer = $this->actor('no_form_access');
+        $this->assertSame([], $service->apply([], $viewer));
+        $this->assertSame(4, $form->fresh()->display_order);
+    }
+
+    public function test_administrator_visit_populates_missing_defaults_once_and_preserves_shared_customizations(): void
+    {
+        $this->actor('admin');
+        $otherRole = Role::findOrCreate('legacy_layout', 'web');
+        $saved = $this->setting($otherRole, 'item:'.PaymentResource::class, [
+            'label_en' => 'Saved payments', 'sort_order' => 77,
+            'navigation_group' => 'group:settings', 'navigation_icon' => 'heroicon-o-academic-cap',
+        ]);
+        $before = $saved->getAttributes();
+        $form = CustomForm::query()->create(['name' => 'New application', 'slug' => 'new-application', 'is_active' => true]);
+        Livewire::test(ListSidebarMenus::class)->assertCanSeeTableRecords([$saved]);
+        $service = app(SidebarNavigation::class);
+        $catalog = $service->catalog();
+        $this->assertEqualsCanonicalizing(array_keys($catalog), SidebarMenuResource::getEloquentQuery()->pluck('target_key')->all());
+        $this->assertEquals($before, $saved->fresh()->getAttributes());
+        $groups = SidebarMenuResource::getEloquentQuery()->where('target_key', 'like', 'group:%')->get();
+        Livewire::test(ListSidebarMenus::class)->set('activeTab', 'groups')->assertCanSeeTableRecords($groups);
+        $this->assertSame(0, $service->synchronizeDefaults());
+        $this->assertDatabaseCount('sidebar_menus', count($catalog));
+        $this->assertDatabaseHas('sidebar_menus', ['target_key' => 'item:custom-form-entry-'.$form->id, 'label_en' => null]);
+        // A newly added form appears on a later visit, with no cached catalog hiding it.
+        $newForm = CustomForm::query()->create(['name' => 'Later application', 'slug' => 'later-application', 'is_active' => true]);
+        app()->forgetScopedInstances();
+        Livewire::test(ListSidebarMenus::class)->assertSuccessful();
+        $this->assertDatabaseHas('sidebar_menus', ['target_key' => 'item:custom-form-entry-'.$newForm->id]);
+        $this->assertEquals($before, $saved->fresh()->getAttributes());
     }
 
     public function test_table_follows_sidebar_groups_in_normal_and_reorder_modes(): void
@@ -685,7 +710,7 @@ class SidebarMenuTest extends TestCase
 
     public function test_display_numbers_restart_in_each_shared_group_and_continue_across_pages(): void
     {
-        $admin = $this->actor('admin');
+        $admin = $this->actor('pagination_operator', ['ViewAny:SidebarMenu', 'Reorder:SidebarMenu']);
         $role = $admin->roles()->first();
         $dashboard = $this->setting($role, 'item:'.Dashboard::class, ['sort_order' => -100]);
         $firstPayment = $this->setting($role, 'item:'.PaymentStatusListResource::class, ['sort_order' => 10]);

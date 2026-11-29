@@ -70,8 +70,7 @@ class SidebarMenuResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        // Custom Form menu labels and order are managed by Custom Forms.
-        return parent::getEloquentQuery()->navigationOnly()->shared();
+        return parent::getEloquentQuery()->shared();
     }
 
     public static function form(Schema $schema): Schema
@@ -129,6 +128,7 @@ class SidebarMenuResource extends Resource
         $names = $navigation->names();
 
         return $table
+            ->defaultPaginationPageOption(50)
             ->reorderable('sort_order', fn (): bool => auth()->user()?->can('reorder', SidebarMenu::class) ?? false)
             ->columns([
                 TextColumn::make('navigation_group')->label(__('sidebar_menus.group'))
