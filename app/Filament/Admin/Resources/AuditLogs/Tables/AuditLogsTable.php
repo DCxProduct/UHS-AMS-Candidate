@@ -7,6 +7,7 @@ use App\Models\SystemUser;
 use App\Models\User;
 use App\Support\CaseInsensitiveSearch;
 use App\Support\LocalizedDate;
+use App\Support\StaffRoles;
 use App\Support\TableFilterOptions;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -164,7 +165,7 @@ class AuditLogsTable
                 if ($type === User::class) {
                     $query
                         ->where('registration_type', 'admin')
-                        ->orWhereHas('roles', fn (Builder $query): Builder => $query->whereIn('name', ['admin', 'registrar', 'cashier']));
+                        ->orWhereHas('roles', fn (Builder $query): Builder => $query->whereIn('name', StaffRoles::AUDITED));
 
                     return;
                 }
@@ -181,7 +182,7 @@ class AuditLogsTable
         return $query
             ->where(function (Builder $query): void {
                 $query
-                    ->whereIn('actor_role', ['admin', 'registrar', 'cashier'])
+                    ->whereIn('actor_role', StaffRoles::AUDITED)
                     ->orWhere(function (Builder $query): void {
                         $query
                             ->whereNull('actor_role')
@@ -189,7 +190,7 @@ class AuditLogsTable
                                 if ($type === User::class) {
                                     $query
                                         ->where('registration_type', 'admin')
-                                        ->orWhereHas('roles', fn (Builder $query): Builder => $query->where('name', 'admin'));
+                                        ->orWhereHas('roles', fn (Builder $query): Builder => $query->whereIn('name', StaffRoles::AUDITED));
 
                                     return;
                                 }

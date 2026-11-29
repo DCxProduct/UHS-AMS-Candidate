@@ -135,6 +135,9 @@ class SubmissionNextStepsSnapshotTest extends TestCase
 
     public function test_upgrade_migration_preserves_current_completed_messages_without_freezing_drafts(): void
     {
+        (require database_path('migrations/2026_11_29_000005_permanently_clear_statistics_records.php'))->down();
+        (require database_path('migrations/2026_11_29_000004_create_candidate_entrance_statistics_table.php'))->down();
+        (require database_path('migrations/2026_11_29_000002_create_separate_exam_result_tables.php'))->down();
         $form = $this->form();
         $completed = $this->entry($form);
         $draft = $this->entry($form, 'draft');

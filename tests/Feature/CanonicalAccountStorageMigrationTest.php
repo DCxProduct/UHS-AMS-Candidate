@@ -31,6 +31,9 @@ class CanonicalAccountStorageMigrationTest extends TestCase
 
     public function test_upgrade_backfills_existing_owners_and_raw_inserts_register_one_identity(): void
     {
+        (require database_path('migrations/2026_11_29_000005_permanently_clear_statistics_records.php'))->down();
+        (require database_path('migrations/2026_11_29_000004_create_candidate_entrance_statistics_table.php'))->down();
+        (require database_path('migrations/2026_11_29_000002_create_separate_exam_result_tables.php'))->down();
         $migration = $this->migration();
         $migration->down();
         DB::table('users')->insert($this->rawCandidate(42, 'before-upgrade'));
@@ -68,6 +71,9 @@ class CanonicalAccountStorageMigrationTest extends TestCase
 
     public function test_rollback_restores_promoted_credentials_without_changing_history_or_owner_ids(): void
     {
+        (require database_path('migrations/2026_11_29_000005_permanently_clear_statistics_records.php'))->down();
+        (require database_path('migrations/2026_11_29_000004_create_candidate_entrance_statistics_table.php'))->down();
+        (require database_path('migrations/2026_11_29_000002_create_separate_exam_result_tables.php'))->down();
         $user = User::query()->create([
             'registration_type' => 'student', 'name' => 'SOK DARA', 'name_latin' => 'SOK DARA',
             'first_name_kh' => 'សុខ', 'last_name_kh' => 'ដារ៉ា', 'username' => 'rollback-owner',

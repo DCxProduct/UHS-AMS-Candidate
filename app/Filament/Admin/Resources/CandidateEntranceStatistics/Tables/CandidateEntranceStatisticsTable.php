@@ -2,28 +2,28 @@
 
 namespace App\Filament\Admin\Resources\CandidateEntranceStatistics\Tables;
 
-use App\Filament\Actions\WorkflowCustomStageActions;
-use App\Filament\Actions\WorkflowCandidateIdActions;
-use App\Support\WorkflowStageMessages;
-use App\Support\WorkflowButtons;
-use App\Support\WorkflowStageProgression;
-use App\Support\WorkflowActionFeedback;
-use App\Support\StaticWorkflowMessages;
 use App\Enums\WorkflowStageType;
+use App\Filament\Actions\WorkflowCandidateIdActions;
+use App\Filament\Actions\WorkflowCustomStageActions;
 use App\Filament\Admin\Resources\CandidateEntranceStatistics\CandidateEntranceStatisticResource;
 use App\Models\AccountUser;
 use App\Support\AuditLogger;
 use App\Support\CandidateNumber;
-use App\Support\CandidateTypeResolver;
 use App\Support\CandidateStatisticsSynchronizer;
+use App\Support\CandidateTypeResolver;
+use App\Support\CaseInsensitiveSearch;
 use App\Support\FilamentActionPermissions;
 use App\Support\FormEntryData;
-use App\Support\CaseInsensitiveSearch;
 use App\Support\LocalizedDate;
 use App\Support\LocalizedNumber;
 use App\Support\NotificationLanguage;
-use App\Support\UserTypeOptions;
+use App\Support\StaticWorkflowMessages;
 use App\Support\TableFilterOptions;
+use App\Support\UserTypeOptions;
+use App\Support\WorkflowActionFeedback;
+use App\Support\WorkflowButtons;
+use App\Support\WorkflowStageMessages;
+use App\Support\WorkflowStageProgression;
 use Chanthoeun\FilamentCustomForms\Models\CustomForm;
 use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
 use Filament\Actions\Action;
@@ -31,10 +31,10 @@ use Filament\Actions\BulkAction;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
-use Filament\Tables\Contracts\HasTable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -44,8 +44,8 @@ class CandidateEntranceStatisticsTable
 {
     public static function downloadExcel(iterable $records, ?array $columnKeys = null)
     {
-        $filename = 'candidate-lists-' . now()->format('Y-m-d-His') . '.xlsx';
-        $path = storage_path('app/' . uniqid('candidate-lists-', true) . '.xlsx');
+        $filename = 'candidate-lists-'.now()->format('Y-m-d-His').'.xlsx';
+        $path = storage_path('app/'.uniqid('candidate-lists-', true).'.xlsx');
 
         $columnKeys ??= array_keys(self::exportColumnDefinitions());
 
@@ -429,9 +429,11 @@ class CandidateEntranceStatisticsTable
     protected static function changeResult(CustomFormEntry $record, string $action, bool $passed, bool $skipUnauthorized = false): bool
     {
         return DB::transaction(function () use ($record, $action, $passed, $skipUnauthorized): bool {
-            $current = CandidateEntranceStatisticResource::getEloquentQuery()
-                ->lockForUpdate()->find($record->getKey());
-            if ($current === null || ! self::canHandleResultAction($current, $action)) {
+            // Lock applications first, matching workflow services and synchronization triggers.
+            $current = CustomFormEntry::query()->lockForUpdate()->find($record->getKey());
+            if ($current === null
+                || ! CandidateEntranceStatisticResource::getEloquentQuery()->whereKey($record->getKey())->exists()
+                || ! self::canHandleResultAction($current, $action)) {
                 abort_unless($skipUnauthorized, 403);
 
                 return false;
@@ -527,20 +529,20 @@ class CandidateEntranceStatisticsTable
 
     protected static function writeXlsx(string $path, array $sheets): void
     {
-        $zip = new \ZipArchive();
+        $zip = new \ZipArchive;
         $zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
 
         $zip->addFromString('[Content_Types].xml', self::contentTypesXml($sheets));
         $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-            . '</Relationships>');
+            .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+            .'</Relationships>');
         $zip->addFromString('xl/workbook.xml', self::workbookXml($sheets));
         $zip->addFromString('xl/_rels/workbook.xml.rels', self::workbookRelsXml($sheets));
 
         foreach (array_values($sheets) as $index => $sheet) {
             $zip->addFromString(
-                'xl/worksheets/sheet' . ($index + 1) . '.xml',
+                'xl/worksheets/sheet'.($index + 1).'.xml',
                 self::worksheetXml($sheet['rows'])
             );
         }
@@ -551,22 +553,22 @@ class CandidateEntranceStatisticsTable
     protected static function worksheetXml(array $rows): string
     {
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<sheetData>';
+            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<sheetData>';
 
         foreach ($rows as $rowIndex => $row) {
             $excelRow = $rowIndex + 1;
-            $xml .= '<row r="' . $excelRow . '">';
+            $xml .= '<row r="'.$excelRow.'">';
 
             foreach (array_values($row) as $columnIndex => $value) {
-                $cell = self::columnName($columnIndex + 1) . $excelRow;
-                $xml .= '<c r="' . $cell . '" t="inlineStr"><is><t>' . self::xmlValue($value) . '</t></is></c>';
+                $cell = self::columnName($columnIndex + 1).$excelRow;
+                $xml .= '<c r="'.$cell.'" t="inlineStr"><is><t>'.self::xmlValue($value).'</t></is></c>';
             }
 
             $xml .= '</row>';
         }
 
-        return $xml . '</sheetData></worksheet>';
+        return $xml.'</sheetData></worksheet>';
     }
 
     protected static function columnName(int $index): string
@@ -575,7 +577,7 @@ class CandidateEntranceStatisticsTable
 
         while ($index > 0) {
             $index--;
-            $name = chr(65 + ($index % 26)) . $name;
+            $name = chr(65 + ($index % 26)).$name;
             $index = intdiv($index, 26);
         }
 
@@ -726,41 +728,41 @@ class CandidateEntranceStatisticsTable
     protected static function contentTypesXml(array $sheets): string
     {
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            . '<Default Extension="xml" ContentType="application/xml"/>'
-            . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>';
+            .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            .'<Default Extension="xml" ContentType="application/xml"/>'
+            .'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>';
 
         foreach (array_values($sheets) as $index => $sheet) {
-            $xml .= '<Override PartName="/xl/worksheets/sheet' . ($index + 1) . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+            $xml .= '<Override PartName="/xl/worksheets/sheet'.($index + 1).'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
         }
 
-        return $xml . '</Types>';
+        return $xml.'</Types>';
     }
 
     protected static function workbookXml(array $sheets): string
     {
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-            . 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>';
+            .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            .'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>';
 
         foreach (array_values($sheets) as $index => $sheet) {
-            $xml .= '<sheet name="' . self::xmlValue($sheet['name']) . '" sheetId="' . ($index + 1) . '" r:id="rId' . ($index + 1) . '"/>';
+            $xml .= '<sheet name="'.self::xmlValue($sheet['name']).'" sheetId="'.($index + 1).'" r:id="rId'.($index + 1).'"/>';
         }
 
-        return $xml . '</sheets></workbook>';
+        return $xml.'</sheets></workbook>';
     }
 
     protected static function workbookRelsXml(array $sheets): string
     {
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+            .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
 
         foreach (array_values($sheets) as $index => $sheet) {
-            $xml .= '<Relationship Id="rId' . ($index + 1) . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . ($index + 1) . '.xml"/>';
+            $xml .= '<Relationship Id="rId'.($index + 1).'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'.($index + 1).'.xml"/>';
         }
 
-        return $xml . '</Relationships>';
+        return $xml.'</Relationships>';
     }
 
     protected static function dynamicAcademicYearOptions(?Builder $query = null): array
@@ -896,7 +898,7 @@ class CandidateEntranceStatisticsTable
 
     protected static function formFilterValue(int $formId): string
     {
-        return 'form:' . $formId;
+        return 'form:'.$formId;
     }
 
     protected static function formIdFromFilterValue(string $value): ?int
@@ -1145,8 +1147,7 @@ class CandidateEntranceStatisticsTable
         ?string $note = null,
         ?WorkflowStageType $notificationStage = null,
         bool $force = false,
-    ): bool
-    {
+    ): bool {
         $stageType = $status === 'passed'
             ? ($notificationStage ?? WorkflowStageMessages::resultStageFor($record) ?? WorkflowStageType::AwaitingResults)
             : WorkflowStageType::Rejected;
@@ -1168,8 +1169,7 @@ class CandidateEntranceStatisticsTable
         CustomFormEntry $record,
         string $status,
         ?WorkflowStageType $notificationStage = null,
-    ): bool
-    {
+    ): bool {
         if (! WorkflowStageMessages::hasConfiguredWorkflow($record)) {
             return StaticWorkflowMessages::hasReviewResultNotification($record, $status);
         }

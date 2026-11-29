@@ -12,6 +12,8 @@ use App\Support\CandidateTypeResolver;
 use App\Support\FormEntryData;
 use App\Support\MenuRecordVisibility;
 use App\Support\PassedResultMenuOptions;
+use App\Support\PassedResultQuery;
+use App\Support\PassedResultStorage;
 use App\Support\UserTypeOptions;
 use Carbon\Carbon;
 use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
@@ -36,6 +38,7 @@ class AmsSelectionResultSync
     public function sync(CustomFormEntry $entry, bool $notify = false, string $action = 'notify_all_students'): bool
     {
         abort_unless(in_array($action, ['notify_student', 'notify_all_students'], true), 403);
+        $entry = PassedResultStorage::application($entry);
 
         // Commit the remote acknowledgement independently of local notification delivery.
         // A failed delivery can then retry without transferring the account/result again.
@@ -117,7 +120,8 @@ class AmsSelectionResultSync
         // Only this service's acknowledged, delivered result can retry after being hidden.
         abort_unless($acknowledgement !== null
             && ExamResultsTable::hasStudentPassedNotification($entry)
-            && MenuRecordVisibility::includingCleared(fn (): bool => ExamResultResource::getEloquentQuery()->whereKey($entry->getKey())->exists()), 409);
+            && PassedResultQuery::apply(CustomFormEntry::query(), PassedResultMenuOptions::EXAM_RESULTS)
+                ->whereKey($entry->getKey())->exists(), 409);
     }
 
     private function acknowledgement(CustomFormEntry $entry): ?array

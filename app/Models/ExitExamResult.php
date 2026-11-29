@@ -6,5 +6,5 @@ use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
 
 class ExitExamResult extends CustomFormEntry
 {
-    protected $table = 'custom_form_entries';
+    protected $table = 'exit_exam_results';
 }

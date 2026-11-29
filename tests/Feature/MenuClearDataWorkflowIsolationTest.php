@@ -53,6 +53,8 @@ class MenuClearDataWorkflowIsolationTest extends TestCase
 
     private User $candidate;
 
+    private array $exitRecords = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -283,7 +285,9 @@ class MenuClearDataWorkflowIsolationTest extends TestCase
 
     private function menuRecord(string $menu, CustomFormEntry $entry)
     {
-        return $menu === 'exit_statistics' ? CandidateExitStatistic::query()->where('custom_form_entry_id', $entry->id)->sole() : $entry;
+        return $menu === 'exit_statistics'
+            ? ($this->exitRecords[$entry->id] ??= CandidateExitStatistic::query()->where('custom_form_entry_id', $entry->id)->sole())
+            : $entry;
     }
 
     private function capture(CustomFormEntry $entry, Payment $payment): array
@@ -300,10 +304,17 @@ class MenuClearDataWorkflowIsolationTest extends TestCase
     private function assertPreserved(string $menu, CustomFormEntry $entry, Payment $payment, array $before): void
     {
         $after = $this->capture($entry, $payment);
-        $key = $menu === 'exit_statistics' ? 'projection' : 'entry';
+        $key = 'entry';
         $column = $this->deletedColumn($menu);
         $this->assertNotNull($after[$key][$column]);
-        $this->assertNotNull(DB::table($this->menuRecord($menu, $entry)->getTable())->where('id', $this->menuRecord($menu, $entry)->id)->value($column));
+        if ($menu === 'exit_statistics') {
+            $this->assertNull($after['projection']);
+            $this->assertDatabaseMissing('candidate_exit_statistics', ['custom_form_entry_id' => $entry->id]);
+            unset($before['projection'], $after['projection']);
+        } elseif ($menu === 'entrance_statistics') {
+            $this->assertDatabaseMissing('candidate_entrance_statistics', ['id' => $entry->id]);
+        }
+        $this->assertNotNull(DB::table('custom_form_entries')->where('id', $entry->id)->value($column));
         unset($after[$key][$column], $before[$key][$column]);
         $this->assertSame($before, $after);
     }
@@ -333,7 +344,7 @@ class MenuClearDataWorkflowIsolationTest extends TestCase
             'entrance_statistics' => 'entrance_statistics_deleted_at',
             'passed_entrance' => 'passed_entrance_deleted_at',
             'passed_exit' => 'passed_exit_deleted_at',
-            'exit_statistics' => 'statistics_deleted_at',
+            'exit_statistics' => 'exit_statistics_deleted_at',
             default => null,
         };
     }

@@ -38,6 +38,10 @@ return [
         'plasgate_test_phone' => 'Enter PlasGate test phone',
     ],
 
+    'messages' => [
+        'unreadable_secret' => 'The saved credential cannot be decrypted. Enter a replacement, or leave this blank to keep the saved value unchanged.',
+    ],
+
     'validation' => [
         'forgot_password_one_way' => 'At least one way to reset the password must stay on.',
     ],

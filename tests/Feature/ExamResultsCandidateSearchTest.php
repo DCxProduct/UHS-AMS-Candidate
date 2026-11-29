@@ -70,7 +70,7 @@ class ExamResultsCandidateSearchTest extends TestCase
         foreach (['MED-0002', 'med-0002', 'MeD-0002', 'MED-000', 'MED260002', 'med260002', 'MED26', '0002'] as $search) {
             $list->searchTable($search)->assertCanSeeTableRecords([$match])
                 ->assertCanNotSeeTableRecords([$other])->assertCountTableRecords(1);
-            $this->assertSame([$match->id], $list->instance()->getFilteredTableQuery()->pluck('custom_form_entries.id')->all(), $search);
+            $this->assertSame([$match->id], $list->instance()->getFilteredTableQuery()->pluck('id')->all(), $search);
         }
         $list->searchTable('MED-9999')->assertCanNotSeeTableRecords([$match, $other])->assertCountTableRecords(0);
         $this->assertSame('MED260002', $match->fresh()->candidate_id);
@@ -121,7 +121,7 @@ class ExamResultsCandidateSearchTest extends TestCase
         foreach (['MED-0002', 'med-0002', 'MED260002'] as $search) {
             $list->searchTable($search)->assertCanSeeTableRecords([$ownId, $fallbackId])
                 ->assertCanNotSeeTableRecords($excluded)->assertCountTableRecords(2);
-            $this->assertEqualsCanonicalizing([$ownId->id, $fallbackId->id], $list->instance()->getFilteredTableQuery()->pluck('custom_form_entries.id')->all());
+            $this->assertEqualsCanonicalizing([$ownId->id, $fallbackId->id], $list->instance()->getFilteredTableQuery()->pluck('id')->all());
         }
     }
 

@@ -676,3 +676,49 @@ education alias `high_school_diploma` → `diploma` is configured under
 names still fail validation rather than being discarded. Candidate notifications
 show selected, successfully sent, and failed counts separately, with validation
 field names when AMS returns HTTP 422.
+
+## Exam Result Storage
+
+The entrance results page (`/exam-results`) reads `exam_results`. The exit results
+page (`/exit-exam-results`) reads `exit_exam_results`. Migration
+`2026_11_29_000002_create_separate_exam_result_tables` backfills existing results
+without changing their application IDs.
+
+Original applications remain in `custom_form_entries` for workflow history,
+payment references, notifications, and AMS synchronization. Database triggers
+maintain the dedicated result rows within the same transaction as application
+updates, including raw SQL and quiet saves. Workflow commands use the original
+application. Clear Data permanently deletes the selected or filtered rows from
+the corresponding result table. The application keeps its existing menu deletion
+marker so workflow updates cannot recreate those result rows. Migration
+`2026_11_29_000003_permanently_clear_exam_result_records` also removes results
+previously hidden by Clear Data. Applications, payments, and workflow history are
+retained. Rolling back the table-creation migration removes result storage and its
+triggers while retaining applications.
+
+Apply this migration on each installation before serving the updated result pages:
+
+```bash
+php artisan migrate --force
+php artisan optimize:clear
+php artisan queue:restart
+```
+
+## Entrance Statistics Storage
+
+`/entrance-exam-statistics` reads `candidate_entrance_statistics`. Migration
+`2026_11_29_000004_create_candidate_entrance_statistics_table` copies existing
+entrance-routed applications with their original IDs and keeps the rows synchronized
+through database triggers, including quiet saves and raw workflow updates.
+
+Applications remain in `custom_form_entries` so workflow history, payments,
+notifications, and exam-result routing retain their existing references. Review,
+payment, active-form, status, and menu-visibility filters still determine which
+statistics rows appear. Payment changes are checked directly when reading the
+list. Clear Data permanently deletes selected or filtered rows from both
+`candidate_entrance_statistics` and `candidate_exit_statistics`. Applications retain
+menu-specific clear markers so workflow updates and synchronization cannot recreate
+deleted statistics. Migration `2026_11_29_000005_permanently_clear_statistics_records`
+also removes previously hidden rows, while retaining applications, payments,
+notifications, and workflow history. Apply migrations on each installation with
+`php artisan migrate --force` before serving the updated pages.

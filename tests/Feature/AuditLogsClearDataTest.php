@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\AuditLogs\Pages\ListAuditLogs;
 use App\Models\AuditLog;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\StaffRoles;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -74,6 +75,46 @@ class AuditLogsClearDataTest extends TestCase
         $this->assertNotNull($archivedDifferentModule->fresh()->records_cleared_at);
         $this->assertDatabaseCount('audit_logs', 5);
         $this->assertSame(4, AuditLogResource::getEloquentQuery()->count());
+    }
+
+    public function test_clear_permanently_deletes_logs_for_every_audited_staff_role(): void
+    {
+        $logs = collect(StaffRoles::AUDITED)->map(fn (string $role): AuditLog => $this->audit('Payments', 'created', $role));
+
+        Livewire::test(ListAuditLogs::class)
+            ->assertCanSeeTableRecords($logs)
+            ->callAction('clearAuditLogs')
+            ->assertCanNotSeeTableRecords($logs);
+
+        foreach ($logs as $log) {
+            $this->assertDatabaseMissing('audit_logs', ['id' => $log->id]);
+        }
+        $this->assertDatabaseCount('audit_logs', 1);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'cleared',
+            'description' => 'Cleared Audit Logs data ('.count(StaffRoles::AUDITED).' records)',
+        ]);
+    }
+
+    public function test_upgrade_permanently_deletes_previously_cleared_logs_and_preserves_active_history(): void
+    {
+        $active = $this->audit('Payments', 'created');
+        $cleared = $this->audit('Custom Forms', 'updated');
+        $clearedCandidate = $this->audit('Payments', 'created', 'student');
+        foreach ([$cleared, $clearedCandidate] as $log) {
+            $log->forceFill(['records_cleared_at' => now()->subMonth()])->save();
+        }
+        $before = $active->fresh()->getAttributes();
+
+        $migration = require database_path('migrations/2026_11_29_000001_permanently_delete_previously_cleared_audit_logs.php');
+        $migration->up();
+        $migration->up();
+        $migration->down();
+
+        $this->assertDatabaseMissing('audit_logs', ['id' => $cleared->id]);
+        $this->assertDatabaseMissing('audit_logs', ['id' => $clearedCandidate->id]);
+        $this->assertSame($before, $active->fresh()->getAttributes());
+        $this->assertDatabaseCount('audit_logs', 1);
     }
 
     public function test_audit_view_permission_does_not_grant_clear_data(): void

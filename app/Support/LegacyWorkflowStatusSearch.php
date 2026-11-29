@@ -202,10 +202,11 @@ final class LegacyWorkflowStatusSearch
     public static function paid(Builder $query): Builder
     {
         return $query->where(function (Builder $paid): void {
-            $paid->whereExists(AmsPaymentRequest::paidForApplicationQuery()->toBase());
+            $table = $paid->getModel()->getTable();
+            $paid->whereExists(AmsPaymentRequest::paidForApplicationQuery($table)->toBase());
             if (self::hasTable('payments') && self::hasColumn('payments', 'custom_form_entry_id')) {
                 $paid->orWhereExists(Payment::query()->selectRaw('1')
-                    ->whereColumn('payments.custom_form_entry_id', 'custom_form_entries.id')->where('status_payt', 'paid')->toBase());
+                    ->whereColumn('payments.custom_form_entry_id', $table.'.id')->where('status_payt', 'paid')->toBase());
             }
         });
     }
@@ -216,26 +217,27 @@ final class LegacyWorkflowStatusSearch
             return $query->whereRaw('1 = 0');
         }
         $grammar = $query->getQuery()->getGrammar();
-        $entry = self::text($query, 'custom_form_entries.id');
+        $table = $query->getModel()->getTable();
+        $entry = self::text($query, $table.'.id');
         $entryInNotification = $grammar->wrap('notifications.data->viewData->workflow_entry_id');
 
         return $query->whereHas('creator', fn (Builder $owner): Builder => $owner->where('registration_type', 'student'))
-            ->where(function (Builder $delivered) use ($stage, $entry, $entryInNotification): void {
+            ->where(function (Builder $delivered) use ($stage, $entry, $entryInNotification, $table): void {
                 $delivered->whereExists(DB::table('notifications')->selectRaw('1')
-                    ->where('notifiable_type', User::class)->whereColumn('notifiable_id', 'custom_form_entries.created_by')
+                    ->where('notifiable_type', User::class)->whereColumn('notifiable_id', $table.'.created_by')
                     ->whereRaw("{$entryInNotification} = {$entry}")
                     ->where('data->viewData->workflow_stage_type', $stage));
                 if (self::hasTable('workflow_notification_deliveries')) {
                     $delivered->orWhereExists(DB::table('workflow_notification_deliveries')->selectRaw('1')
-                        ->whereColumn('custom_form_entry_id', 'custom_form_entries.id')
-                        ->whereColumn('user_id', 'custom_form_entries.created_by')->where('stage_type', $stage));
+                        ->whereColumn('custom_form_entry_id', $table.'.id')
+                        ->whereColumn('user_id', $table.'.created_by')->where('stage_type', $stage));
                 }
             });
     }
 
     public static function configured(Builder $query): Builder
     {
-        if (! self::hasColumn('custom_form_entries', 'workflow_snapshot')) {
+        if (! self::hasColumn($query->getModel()->getTable(), 'workflow_snapshot')) {
             return $query->whereIn('custom_form_id', DB::table('workflow_notification_forms')->select('custom_form_id'));
         }
         [$authoritative, $enabled] = self::snapshotConditions($query);
@@ -484,7 +486,7 @@ final class LegacyWorkflowStatusSearch
         })->modelKeys();
         $forms = DB::table('workflow_notification_forms')->select('custom_form_id')->groupBy('custom_form_id');
         $ids === [] ? $forms->whereRaw('1 = 0') : $forms->havingRaw('MIN(workflow_notification_id) IN ('.implode(', ', array_fill(0, count($ids), '?')).')', $ids);
-        if (! self::hasColumn('custom_form_entries', 'workflow_snapshot')) {
+        if (! self::hasColumn($query->getModel()->getTable(), 'workflow_snapshot')) {
             return $query->whereIn('custom_form_id', $forms);
         }
         [$authoritative, $enabled] = self::snapshotConditions($query);

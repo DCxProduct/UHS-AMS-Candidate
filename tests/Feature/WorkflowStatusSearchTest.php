@@ -101,6 +101,9 @@ class WorkflowStatusSearchTest extends TestCase
 
     public function test_pre_snapshot_schema_search_uses_legacy_template_labels(): void
     {
+        (require database_path('migrations/2026_11_29_000005_permanently_clear_statistics_records.php'))->down();
+        (require database_path('migrations/2026_11_29_000004_create_candidate_entrance_statistics_table.php'))->down();
+        (require database_path('migrations/2026_11_29_000002_create_separate_exam_result_tables.php'))->down();
         $form = $this->form('before-snapshot-status');
         $this->template($form, [['stage_type' => 'review', 'status_message' => 'Legacy Configured Review']]);
         $legacy = $this->entry($form, null);

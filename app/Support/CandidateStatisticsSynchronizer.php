@@ -5,6 +5,8 @@ namespace App\Support;
 use App\Models\CandidateExitStatistic;
 use Chanthoeun\FilamentCustomForms\Models\CustomForm;
 use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class CandidateStatisticsSynchronizer
 {
@@ -27,6 +29,29 @@ class CandidateStatisticsSynchronizer
     }
 
     public static function syncEntry(CustomFormEntry $entry): void
+    {
+        if (! $entry->exists || ! $entry->getKey()) {
+            return;
+        }
+
+        DB::transaction(function () use ($entry): void {
+            $columns = ['id'];
+            if (Schema::hasColumn('custom_form_entries', StatisticsRecordStorage::EXIT_MARKER)) {
+                $columns[] = StatisticsRecordStorage::EXIT_MARKER;
+            }
+            $source = DB::table('custom_form_entries')->where('id', $entry->getKey())
+                ->lockForUpdate()->first($columns);
+            if ($source === null || ($source->{StatisticsRecordStorage::EXIT_MARKER} ?? null) !== null) {
+                CandidateExitStatistic::query()->where('custom_form_entry_id', $entry->getKey())->delete();
+
+                return;
+            }
+
+            self::syncLockedEntry($entry);
+        });
+    }
+
+    private static function syncLockedEntry(CustomFormEntry $entry): void
     {
         $entry->loadMissing(['customForm', 'creator']);
 

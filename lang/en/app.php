@@ -427,6 +427,7 @@ return [
     'clear_data' => 'Clear Data',
     'clear_data_confirm' => 'Are you sure you want to clear this data?',
     'clear_data_menu_confirm' => 'Are you sure you want to clear this data?',
+    'clear_statistics_permanently_confirm' => 'This will permanently delete the selected or filtered statistics records. Deleted statistics cannot be restored. Applications and workflow history will be kept.',
     'create_form_entry' => 'Create :name',
     'no_entries' => 'No :name Entries',
     'yes' => 'Yes',

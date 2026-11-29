@@ -52,7 +52,7 @@ final class WorkflowStatisticsRouting
     {
         $menu = StatisticsMenuOptions::normalize($menu);
         $formRouting = fn (Builder $form): Builder => $form->where('statistics_menu', $menu);
-        if (! Schema::hasColumn('custom_form_entries', 'workflow_snapshot')) {
+        if (! Schema::hasColumn($query->getModel()->getTable(), 'workflow_snapshot')) {
             return $query->whereHas('customForm', $formRouting);
         }
 

@@ -10,7 +10,7 @@ final class WorkflowProgressQuery
 {
     public static function ordered(Builder $query): Builder
     {
-        if (! Schema::hasColumn('custom_form_entries', 'workflow_snapshot')) {
+        if (! Schema::hasColumn($query->getModel()->getTable(), 'workflow_snapshot')) {
             return $query->whereRaw('1 = 0');
         }
 
@@ -20,7 +20,7 @@ final class WorkflowProgressQuery
 
     public static function legacy(Builder $query): Builder
     {
-        if (! Schema::hasColumn('custom_form_entries', 'workflow_snapshot')) {
+        if (! Schema::hasColumn($query->getModel()->getTable(), 'workflow_snapshot')) {
             return $query;
         }
 
