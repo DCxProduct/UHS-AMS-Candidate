@@ -9,6 +9,7 @@ use App\Filament\Admin\Resources\GeoLocations\Pages\ListGeoLocations;
 use App\Filament\Admin\Resources\Payments\Pages\ListPayments;
 use App\Filament\Admin\Resources\SystemUsers\Pages\ListSystemUsers;
 use App\Models\AuditLog;
+use App\Models\CandidateList;
 use App\Models\ClosingDate;
 use App\Models\DegreeLevel;
 use App\Models\GeoLocation;
@@ -140,11 +141,16 @@ class OtherMenuFilterOptionsTest extends TestCase
             }
         }
         foreach ([[$roles[0], true], [$roles[1], false], [$roles[1], true]] as $index => [$role, $active]) {
-            SystemUser::create([
+            $data = [
                 'name' => 'Facet user '.$index, 'username' => 'facet_user_'.$index,
                 'email' => 'facet_user_'.$index.'@example.test', 'password' => 'password',
-                'roles' => [$role], 'is_active' => $active,
-            ]);
+                'is_active' => $active,
+            ];
+            if ($candidates) {
+                CandidateList::create([...$data, 'candidate_roles' => [$role]]);
+            } else {
+                SystemUser::create([...$data, 'roles' => [$role]]);
+            }
         }
         foreach (['optionsCache' => [], 'candidateManagedRoleKeysCache' => null, 'normalizedUserTypeCache' => []] as $property => $value) {
             (new ReflectionProperty(UserTypeOptions::class, $property))->setValue(null, $value);

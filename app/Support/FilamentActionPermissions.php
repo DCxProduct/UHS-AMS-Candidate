@@ -47,7 +47,10 @@ class FilamentActionPermissions
                 'update',
                 'activate_account',
                 'deactivate_account',
+                'clear_data',
+                'restore_any',
             ],
+            CandidateListResource::class => ['clear_data', 'restore_any'],
             WorkflowButtonResource::class => [
                 'view_any',
                 'create',
@@ -370,6 +373,8 @@ class FilamentActionPermissions
                 'create',
                 'update',
                 'delete',
+                'clear_data',
+                'restore_any',
             ],
             CandidateExitStatisticResource::class => [
                 'viewAny',

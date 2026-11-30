@@ -45,6 +45,16 @@ class NewStudentAccountPolicy
         return false;
     }
 
+    public function clearData(AuthUser $authUser): bool
+    {
+        return $this->allows($authUser, 'ClearData:NewStudentAccount');
+    }
+
+    public function restoreAny(AuthUser $authUser): bool
+    {
+        return $this->allows($authUser, 'RestoreAny:NewStudentAccount');
+    }
+
     private function allows(AuthUser $authUser, string $permission): bool
     {
         return $authUser->registration_type === 'admin' && $authUser->can($permission);

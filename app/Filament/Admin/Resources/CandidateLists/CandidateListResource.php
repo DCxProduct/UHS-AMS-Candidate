@@ -71,7 +71,7 @@ class CandidateListResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('registration_type', 'student');
+        return parent::getEloquentQuery()->withTrashed()->where('registration_type', 'student');
     }
 
     public static function getPages(): array

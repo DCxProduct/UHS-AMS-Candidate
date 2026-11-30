@@ -39,6 +39,11 @@ class CandidateListPolicy
         return $authUser->can('DeleteAny:CandidateList');
     }
 
+    public function clearData(AuthUser $authUser): bool
+    {
+        return $authUser->registration_type === 'admin' && $authUser->can('ClearData:CandidateList');
+    }
+
     public function restore(AuthUser $authUser): bool
     {
         return $authUser->can('Restore:CandidateList');

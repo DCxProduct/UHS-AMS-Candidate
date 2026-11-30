@@ -27,6 +27,11 @@ return [
         'delete' => 'Delete',
         'actions' => 'Actions',
     ],
+    'filters' => [
+        'all' => 'All',
+        'active' => 'Active',
+        'inactive' => 'Inactive',
+    ],
     'notifications' => [
         'activated' => 'Account activated successfully.',
         'deactivated' => 'Account deactivated successfully.',

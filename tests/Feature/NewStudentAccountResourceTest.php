@@ -181,7 +181,7 @@ class NewStudentAccountResourceTest extends TestCase
         $this->get(NewStudentAccountResource::getUrl('index').'/'.$record->getRouteKey())->assertNotFound();
     }
 
-    public function test_all_delete_actions_and_record_selection_are_removed_even_with_legacy_grants_and_admin_role(): void
+    public function test_legacy_delete_actions_remain_blocked_and_only_clear_permissions_enable_selection(): void
     {
         $this->grant('ViewAny', 'Update', 'Delete', 'DeleteAny', 'ForceDelete', 'ForceDeleteAny');
         $first = NewStudentAccount::query()->create($this->data());
@@ -206,8 +206,12 @@ class NewStudentAccountResourceTest extends TestCase
                 ->call('mountAction', 'delete')
                 ->call('callMountedAction');
             $this->assertNull($list->instance()->getTable()->getBulkAction('delete'));
-            $this->assertFalse($list->instance()->getTable()->isSelectionEnabled());
-            $this->assertSame([], $list->instance()->getTable()->getFlatBulkActions());
+            $this->assertSame($adminRole, $list->instance()->getTable()->isSelectionEnabled());
+            if ($adminRole) {
+                $list->assertActionVisible('clear_data');
+            } else {
+                $list->assertActionHidden('clear_data');
+            }
             $this->assertModelExists($first);
             $this->assertModelExists($second);
         }

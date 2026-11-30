@@ -4,7 +4,9 @@ namespace App\Filament\Admin\Resources\CandidateLists\Tables;
 
 use App\Filament\Admin\Resources\CandidateLists\CandidateListResource;
 use App\Models\User;
+use App\Support\AccountDataClear;
 use App\Support\CandidateLatinName;
+use App\Support\CandidateTypeResolver;
 use App\Support\CaseInsensitiveSearch;
 use App\Support\FilamentActionPermissions;
 use App\Support\LocalizedDate;
@@ -14,6 +16,7 @@ use App\Support\TableFilterOptions;
 use App\Support\UserTypeOptions;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
@@ -24,6 +27,7 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class CandidateListsTable
@@ -31,6 +35,8 @@ class CandidateListsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->selectable(fn (): bool => AccountDataClear::allowed(CandidateListResource::class, 'clear_data')
+                || AccountDataClear::allowed(CandidateListResource::class, 'restore_any'))
             ->searchPlaceholder(__('candidate_lists.search'))
             ->columns([
                 TextColumn::make('row_number')
@@ -119,6 +125,16 @@ class CandidateListsTable
                     ->sortable(),
             ])
             ->filters([
+                SelectFilter::make('trashed')
+                    ->label(__('account_clear_data.status'))
+                    ->native(false)
+                    ->searchable()
+                    ->preload()
+                    ->placeholder(__('filament-forms::components.select.placeholder'))
+                    ->options(['deleted' => __('account_clear_data.deleted')])
+                    ->query(fn (Builder $query, array $data): Builder => ($data['value'] ?? null) === 'deleted'
+                        ? $query->onlyTrashed()
+                        : $query->withoutTrashed()),
                 SelectFilter::make('roles')
                     ->label(__('candidate_lists.fields.candidate_type'))
                     ->options(fn (HasTable $livewire): array => self::roleFilterOptions(TableFilterOptions::query($livewire, 'roles')))
@@ -132,13 +148,9 @@ class CandidateListsTable
                             return $query;
                         }
 
-                        $driver = DB::connection()->getDriverName();
-
-                        if ($driver === 'pgsql') {
-                            return $query->whereRaw('LOWER(COALESCE(candidate_roles::text, \'\')) LIKE ?', ['%"'.strtolower($value).'"%']);
-                        }
-
-                        return $query->whereRaw('LOWER(COALESCE(CAST(candidate_roles AS CHAR), \'\')) LIKE ?', ['%"'.strtolower($value).'"%']);
+                        return $query->whereKey(self::matchingCandidateRoleIds(
+                            fn (?string $role): bool => $role === strtolower($value)
+                        ));
                     }),
 
                 SelectFilter::make('is_active')
@@ -158,6 +170,16 @@ class CandidateListsTable
             ->filtersFormColumns(4)
             ->deferFilters(false)
             ->filtersApplyAction(fn (Action $action): Action => $action->hidden())
+            ->toolbarActions([
+                BulkAction::make('restore')
+                    ->label(__('account_clear_data.restore'))
+                    ->icon('heroicon-o-arrow-uturn-left')->color('success')
+                    ->visible(fn ($livewire): bool => AccountDataClear::allowed(CandidateListResource::class, 'restore_any')
+                        && data_get($livewire->tableFilters, 'trashed.value') === 'deleted')
+                    ->requiresConfirmation()
+                    ->action(fn (Collection $records, $livewire) => $livewire->restoreSelectedAccounts($records->modelKeys()))
+                    ->deselectRecordsAfterCompletion(),
+            ])
             ->recordActions([
                 ActionGroup::make([
                     EditAction::make()
@@ -235,52 +257,30 @@ class CandidateListsTable
 
     protected static function resolveCandidateRole(User $record): ?string
     {
-        $roles = $record->candidate_roles ?: $record->getRoleNames()->all();
-
-        if (is_string($roles)) {
-            $decoded = json_decode($roles, true);
-            $roles = is_array($decoded) ? $decoded : [$roles];
-        }
-
-        if (is_array($roles)) {
-            $roleCollection = collect($roles)
-                ->filter(fn ($role): bool => filled($role))
-                ->map(fn ($role): string => trim((string) $role))
-                ->values();
-
-            $candidateRole = $roleCollection
-                ->first(fn (string $role): bool => UserTypeOptions::isCandidateManagedRole($role));
-
-            if ($candidateRole) {
-                return $candidateRole;
-            }
-        }
-
-        if ($record->registration_type === 'student') {
-            return UserTypeOptions::BASE_ROLE;
-        }
-
-        return null;
+        return CandidateTypeResolver::resolve($record)
+            ?? ($record->registration_type === 'student' ? UserTypeOptions::BASE_ROLE : null);
     }
 
-    /**
-     * First and last Latin names are stored together in "name".
-     */
     protected static function searchCandidateType(Builder $query, string $search): Builder
     {
-        $options = UserTypeOptions::allQuery()->get()->mapWithKeys(fn ($type): array => [(string) $type->key => UserTypeOptions::formatLabel((string) $type->key)])->all();
+        $search = CaseInsensitiveSearch::normalize($search);
 
-        return $query->where(function (Builder $query) use ($search, $options): void {
-            CaseInsensitiveSearch::applyCast($query, 'candidate_roles', $search);
-            $query->orWhereHas('roles', fn (Builder $roles): Builder => CaseInsensitiveSearch::applyMapped($roles, 'name', $search, $options));
-            foreach ($options as $key => $label) {
-                if (str_contains(CaseInsensitiveSearch::normalize($label), CaseInsensitiveSearch::normalize($search))) {
-                    $query->orWhereJsonContains('candidate_roles', $key);
-                }
-            }
-        });
+        return $query->whereKey(self::matchingCandidateRoleIds(fn (?string $role): bool => $role !== null
+            && (str_contains(CaseInsensitiveSearch::normalize($role), $search)
+                || str_contains(CaseInsensitiveSearch::normalize(UserTypeOptions::formatLabel($role)), $search))));
     }
 
+    private static function matchingCandidateRoleIds(callable $matches): array
+    {
+        return CandidateListResource::getEloquentQuery()
+            ->select(['users.id', 'registration_type', 'candidate_roles', 'username', 'email', 'phone'])
+            ->with('roles')
+            ->get()
+            ->filter(fn (User $record): bool => $matches(self::resolveCandidateRole($record)))
+            ->modelKeys();
+    }
+
+    /** First and last Latin names are stored together in "name". */
     protected static function searchName(Builder $query, string $search): Builder
     {
         return $query->where(fn (Builder $names): Builder => $names

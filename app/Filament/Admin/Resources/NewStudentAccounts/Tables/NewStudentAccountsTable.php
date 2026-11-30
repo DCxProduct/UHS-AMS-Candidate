@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\NewStudentAccounts\Tables;
 
 use App\Filament\Admin\Resources\NewStudentAccounts\NewStudentAccountResource;
 use App\Models\NewStudentAccount;
+use App\Support\AccountDataClear;
 use App\Support\CaseInsensitiveSearch;
 use App\Support\LocalizedDate;
 use App\Support\LocalizedNumber;
@@ -11,19 +12,55 @@ use App\Support\NotificationLanguage;
 use App\Support\StudentAccountArchive;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class NewStudentAccountsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNull('new_student_accounts.archived_at'))
+            ->selectable(fn (): bool => AccountDataClear::allowed(NewStudentAccountResource::class, 'clear_data')
+                || AccountDataClear::allowed(NewStudentAccountResource::class, 'restore_any'))
+            ->filters([
+                SelectFilter::make('account_state')
+                    ->label(__('account_clear_data.status'))
+                    ->native(false)
+                    ->searchable()
+                    ->preload()
+                    ->options(['deleted' => __('account_clear_data.deleted')])
+                    ->placeholder(__('filament-forms::components.select.placeholder'))
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? 'current') {
+                        'deleted' => $query->whereNotNull('new_student_accounts.archived_at'),
+                        default => $query->whereNull('new_student_accounts.archived_at'),
+                    }),
+                SelectFilter::make('is_active')
+                    ->label(__('new_student_accounts.fields.is_active'))
+                    ->placeholder(__('new_student_accounts.filters.all'))
+                    ->options([
+                        '1' => __('new_student_accounts.filters.active'),
+                        '0' => __('new_student_accounts.filters.inactive'),
+                    ])
+                    ->native(false)
+                    ->searchable()
+                    ->preload()
+                    ->query(fn (Builder $query, array $data): Builder => match ((string) ($data['value'] ?? '')) {
+                        '1' => $query->where('is_active', true),
+                        '0' => $query->where('is_active', false),
+                        default => $query,
+                    }),
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(4)
+            ->deferFilters(false)
+            ->filtersApplyAction(fn (Action $action): Action => $action->hidden())
             ->searchPlaceholder(__('new_student_accounts.search'))
             ->defaultSort('id', 'desc')
             ->paginated([10, 25, 50, 100])
@@ -75,6 +112,17 @@ class NewStudentAccountsTable
                     ->formatStateUsing(fn ($state): string => LocalizedDate::dayMonthYear($state))
                     ->searchable(query: fn (Builder $query, string $search): Builder => CaseInsensitiveSearch::applyDate($query, $query->getModel()->qualifyColumn('updated_at'), $search))
                     ->sortable(),
+            ])
+            ->toolbarActions([
+                BulkAction::make('restore')
+                    ->label(__('account_clear_data.restore'))
+                    ->icon('heroicon-o-arrow-uturn-left')->color('success')
+                    ->visible(fn ($livewire): bool => AccountDataClear::allowed(NewStudentAccountResource::class, 'restore_any')
+                        && data_get($livewire->tableFilters, 'account_state.value') === 'deleted')
+                    ->requiresConfirmation()
+                    ->modalDescription(__('account_clear_data.restore_students_help'))
+                    ->action(fn (Collection $records, $livewire) => $livewire->restoreSelectedAccounts($records->modelKeys()))
+                    ->deselectRecordsAfterCompletion(),
             ])
             ->recordActions([
                 ActionGroup::make([

@@ -23,6 +23,7 @@ class NewStudentAccountPermissionsTest extends TestCase
     private const PERMISSIONS = [
         'ViewAny:NewStudentAccount', 'Create:NewStudentAccount', 'Update:NewStudentAccount',
         'ActivateAccount:NewStudentAccount', 'DeactivateAccount:NewStudentAccount',
+        'ClearData:NewStudentAccount', 'RestoreAny:NewStudentAccount',
     ];
 
     protected function setUp(): void

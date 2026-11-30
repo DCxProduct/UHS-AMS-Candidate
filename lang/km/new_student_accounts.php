@@ -27,6 +27,11 @@ return [
         'delete' => 'លុប',
         'actions' => 'សកម្មភាព',
     ],
+    'filters' => [
+        'all' => 'ទាំងអស់',
+        'active' => 'សកម្ម',
+        'inactive' => 'អសកម្ម',
+    ],
     'notifications' => [
         'activated' => 'បានបើកគណនីដោយជោគជ័យ។',
         'deactivated' => 'បានបិទគណនីដោយជោគជ័យ។',
