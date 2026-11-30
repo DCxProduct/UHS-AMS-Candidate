@@ -47,6 +47,16 @@ final class MenuRecordVisibility
             return $query;
         }
 
+        if ($flag === 'hidden_from_form_entries') {
+            ApplicationMenuRecordStorage::visible($query);
+        }
+
+        return self::visibleSource($query, $flag);
+    }
+
+    /** Source-only visibility for migration backfills, without requiring an existing list row. */
+    public static function visibleSource(Builder $query, string $flag): Builder
+    {
         $column = self::deletionColumn($flag);
 
         if (Schema::hasColumn($query->getModel()->getTable(), $column)) {

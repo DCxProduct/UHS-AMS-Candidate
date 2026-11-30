@@ -9,6 +9,7 @@ use App\Filament\Admin\Resources\Payments\Tables\PaymentsTable;
 use App\Filament\Concerns\AdminOnly;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\CashierMenuRecordStorage;
 use App\Support\MenuRecordVisibility;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -68,6 +69,10 @@ class PaymentResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         $query = parent::getEloquentQuery();
+
+        if (MenuRecordVisibility::excludesCleared()) {
+            CashierMenuRecordStorage::visible($query);
+        }
 
         if (MenuRecordVisibility::excludesCleared() && DatabaseSchema::hasColumn('payments', 'records_cleared_at')) {
             $query->whereNull('payments.records_cleared_at');

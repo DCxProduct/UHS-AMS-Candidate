@@ -7,7 +7,7 @@ use App\Filament\Admin\Resources\Payments\Tables\PaymentsTable;
 use App\Support\AuditLogger;
 use App\Support\FilamentActionPermissions;
 use App\Support\LocalizedNumber;
-use App\Support\MenuRecordVisibility;
+use App\Support\PermanentMenuRecordDeletion;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -89,13 +89,14 @@ class ListPayments extends ListRecords
                 ->modalSubmitActionLabel(__('app.clear_data'))
                 ->modalCancelActionLabel(__('app.cancel'))
                 ->alpineClickHandler(<<<'JS'
-                    const table = document.querySelector('.fi-ta');
+                    const table = $wire.$el.querySelector('.fi-ta');
                     const tableData = table?._x_dataStack?.find((data) => data.selectedRecords instanceof Set);
+                    if (!tableData) return;
 
                     $wire.mountAction('clear_data', {
-                        selectedRecordKeys: tableData ? [...tableData.selectedRecords] : [],
-                        isTrackingDeselectedRecords: tableData ? tableData.isTrackingDeselectedRecords : false,
-                        deselectedRecordKeys: tableData ? [...tableData.deselectedRecords] : [],
+                        selectedRecordKeys: [...tableData.selectedRecords],
+                        isTrackingDeselectedRecords: tableData.isTrackingDeselectedRecords,
+                        deselectedRecordKeys: [...tableData.deselectedRecords],
                     });
                 JS)
                 ->action(fn (array $arguments) => $this->clearDataFromTableSelection(
@@ -295,12 +296,12 @@ class ListPayments extends ListRecords
             $isTrackingDeselectedRecords,
             $deselectedRecordKeys,
         );
-        $count = MenuRecordVisibility::clearPayments($query);
+        $count = PermanentMenuRecordDeletion::payments($query);
 
         AuditLogger::log(
             action: 'cleared',
-            description: 'Cleared Payments from this list ('.$count.' records)',
-            metadata: ['module' => 'Payments', 'menu_only' => true],
+            description: 'Permanently deleted Payment List records ('.$count.' records)',
+            metadata: ['module' => 'Payments', 'permanent' => true, 'menu_only' => true],
         );
 
         $this->selectedTableRecords = [];
@@ -315,8 +316,11 @@ class ListPayments extends ListRecords
         bool $isTrackingDeselectedRecords = false,
         array $deselectedRecordKeys = [],
     ) {
-        $selectedRecordKeys = array_values(array_filter($selectedRecordKeys));
-        $deselectedRecordKeys = array_values(array_filter($deselectedRecordKeys));
+        $hasExplicitSelection = $selectedRecordKeys !== [];
+        $validKey = fn (mixed $key): bool => (is_int($key) || is_string($key))
+            && ctype_digit((string) $key) && (int) $key > 0;
+        $selectedRecordKeys = array_values(array_filter($selectedRecordKeys, $validKey));
+        $deselectedRecordKeys = array_values(array_filter($deselectedRecordKeys, $validKey));
 
         $query = $this->getFilteredTableQuery();
 
@@ -328,7 +332,7 @@ class ListPayments extends ListRecords
             return $query;
         }
 
-        if (filled($selectedRecordKeys)) {
+        if ($hasExplicitSelection) {
             $query->whereKey($selectedRecordKeys);
         }
 

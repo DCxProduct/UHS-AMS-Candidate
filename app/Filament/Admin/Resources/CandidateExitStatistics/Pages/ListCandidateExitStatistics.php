@@ -98,13 +98,14 @@ class ListCandidateExitStatistics extends ListRecords
                 ->modalSubmitActionLabel(__('app.clear_data'))
                 ->modalCancelActionLabel(__('app.cancel'))
                 ->alpineClickHandler(<<<'JS'
-                    const table = document.querySelector('.fi-ta');
+                    const table = $wire.$el.querySelector('.fi-ta');
                     const tableData = table?._x_dataStack?.find((data) => data.selectedRecords instanceof Set);
+                    if (!tableData) return;
 
                     $wire.mountAction('clear_data', {
-                        selectedRecordKeys: tableData ? [...tableData.selectedRecords] : [],
-                        isTrackingDeselectedRecords: tableData ? tableData.isTrackingDeselectedRecords : false,
-                        deselectedRecordKeys: tableData ? [...tableData.deselectedRecords] : [],
+                        selectedRecordKeys: [...tableData.selectedRecords],
+                        isTrackingDeselectedRecords: tableData.isTrackingDeselectedRecords,
+                        deselectedRecordKeys: [...tableData.deselectedRecords],
                     });
                 JS)
                 ->action(fn (array $arguments) => $this->clearDataFromTableSelection(
@@ -181,8 +182,11 @@ class ListCandidateExitStatistics extends ListRecords
         bool $isTrackingDeselectedRecords = false,
         array $deselectedRecordKeys = [],
     ) {
-        $selectedRecordKeys = array_values(array_filter($selectedRecordKeys));
-        $deselectedRecordKeys = array_values(array_filter($deselectedRecordKeys));
+        $hasExplicitSelection = $selectedRecordKeys !== [];
+        $validKey = fn (mixed $key): bool => (is_int($key) || is_string($key))
+            && ctype_digit((string) $key) && (int) $key > 0;
+        $selectedRecordKeys = array_values(array_filter($selectedRecordKeys, $validKey));
+        $deselectedRecordKeys = array_values(array_filter($deselectedRecordKeys, $validKey));
 
         $query = $this->getFilteredTableQuery();
 
@@ -194,7 +198,7 @@ class ListCandidateExitStatistics extends ListRecords
             return $query;
         }
 
-        if (filled($selectedRecordKeys)) {
+        if ($hasExplicitSelection) {
             $query->whereKey($selectedRecordKeys);
         }
 
