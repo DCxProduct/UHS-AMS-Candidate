@@ -45,6 +45,8 @@ return [
             'system_users' => 'អ្នកប្រើប្រព័ន្ធ',
             'candidate_list' => 'បញ្ជីបេក្ខជន',
             'candidate_lists' => 'បញ្ជីបេក្ខជន',
+            'new_student_account' => 'បញ្ជីគណនីសិស្ស UHS',
+            'new_student_accounts' => 'បញ្ជីគណនីសិស្ស UHS',
             'role' => 'តួនាទី',
             'roles' => 'តួនាទី',
             'payment' => 'ការទូទាត់ប្រាក់',

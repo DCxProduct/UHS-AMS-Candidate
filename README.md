@@ -420,7 +420,7 @@ docker compose exec app php artisan route:cache
 Candidate must have `new_student_accounts`; AMS must have
 `candidate_student_account_deliveries`. Do not use `migrate:fresh` on a server
 containing existing data. Confirm that the Candidate operator has permission to
-view the New Student Accounts resource; API authentication is separate from menu permissions.
+view the UHS Student Accounts resource; API authentication is separate from menu permissions.
 
 ### 4. Enable automatic retries on the AMS server
 
@@ -469,87 +469,3 @@ curl -i --request POST \
   --header 'Content-Type: application/json' \
   --data '{}'
 ```
-
-Expected result: **422**, because the connection and token are accepted but the
-student fields are missing. Do not put the literal token into committed scripts.
-Then test a controlled enrollment through AMS: click Received / Generate ID and
-confirm the same student ID appears in Candidate's New Student Accounts list.
-
-Payload fields: `student_id`, `first_name_latin`, `last_name_latin`, `email`, `phone`.
-ID and both Latin names are required. Email and phone may be null. AMS supports
-separate name fields and the full `name_latin` field (family name followed by given
-name). An incomplete name must be corrected before confirming the enrollment.
-
-Candidate Lists keeps canonical candidate accounts in `users`. Candidates sign in
-with phone or email. An authenticated AMS delivery matches a single candidate by
-normalized email or phone, copies its profile and existing password hash into
-`new_student_accounts`, and physically removes the `users` row in one transaction.
-New Student Accounts then supports phone, email and Student ID sign-in. No second
-profile or password is retained in `users`.
-
-New Student Accounts retain their Student ID, login contacts and history.
-The Current tab shows active and inactive accounts that have not been archived.
-Archive Account disables Candidate login and moves the account to the Archived
-Accounts tab. Restore Account returns an archived account to Current and enables
-login using its original Student ID and password. Archive and Restore require
-their own role permissions; ordinary activation cannot bypass an archive.
-These actions do not change AMS account state or earlier application/payment
-history. Inactive and archived email/phone identifiers remain reserved, so the
-student reuses the existing account rather than registering again. Password
-reset changes credentials but does not restore or reactivate an archived account.
-The archive migration adds a nullable timestamp and a list index without changing
-existing account states. Lists use bounded pagination; archival retains database
-records rather than freeing their storage.
-
-The `account_identities` directory stores only a stable ID and its account store;
-`account_users` is a read-only view over the two stores. Existing application,
-payment, permission, notification and session ownership keeps the same logical
-ID, even when the student record has a different physical primary key. Candidate
-classification moves with the account. Ambiguous contacts, staff accounts and
-conflicting Student IDs return HTTP 409 without a partial transfer. Empty AMS
-contacts do not erase an existing login identifier, and retries do not reactivate
-an inactive account. Creating an unrelated New Student Account manually does not
-transfer a candidate; its password must be set through password reset.
-
-After deploying the canonical-storage migration, the auth provider must use
-`App\Models\AccountUser` (the default). Remove an old `AUTH_MODEL` override or set
-`AUTH_MODEL=App\Models\AccountUser`, then run `php artisan config:clear` and restart
-long-running workers. Canonicalize legacy candidate mirrors with a preview first:
-
-```bash
-php artisan accounts:canonicalize-candidates
-php artisan accounts:canonicalize-candidates --apply
-```
-
-For an AMS account delivered before this behavior was deployed, preview its
-reconciliation, then apply the reviewed Student ID:
-
-```bash
-php artisan ams:reconcile-student-account STUDENT_ID
-php artisan ams:reconcile-student-account STUDENT_ID --apply
-```
-
-Both previews roll back their transactions. Reconciliation preserves the existing
-student record, moves its matching candidate credentials and removes the old
-`users` row while retaining login and application history.
-
-### Responses and troubleshooting
-
-| Response / symptom | Meaning and action |
-| --- | --- |
-| 201 | New Candidate student account created. |
-| 200 | Existing student ID updated; retries do not create duplicates. |
-| 401 | Check that both shared token values match and refresh cached configuration. |
-| 404 | Check URL, deployed receiver files, API routing and route cache. |
-| 409 | Email or student ID conflicts with an existing account; review the conflicting record. |
-| 422 | Check required student ID and Latin names, email format and field lengths. |
-| 429 | Rate limit reached; leave delivery pending for retry. |
-| 500 | Inspect Candidate `storage/logs/laravel.log`, dependencies and migrations. |
-| 503 | Candidate has no configured integration token. |
-| Timeout / connection failure | Check DNS, HTTPS certificate, firewall and connectivity from AMS to Candidate. |
-| Received action does not finish | Check AMS validation messages, Latin name fields and `storage/logs/laravel.log`. |
-
-Inspect AMS `candidate_student_account_deliveries.last_error` and `delivered_at`
-for delivery status. Initial pending deliveries retry their stored payload; correct
-source data and restage the delivery through the application when the payload is
-wrong. Existing historical enrollments are not automatically backfilled.

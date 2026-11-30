@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 class ReconcileAmsStudentAccount extends Command
 {
     protected $signature = 'ams:reconcile-student-account
-        {student_id : The AMS student ID already present in New Student Accounts}
+        {student_id : The AMS student ID already present in UHS Student Accounts}
         {--apply : Move its matching canonical candidate account}';
 
     protected $description = 'Preview or complete an existing AMS student account transfer while preserving login and application history';
@@ -21,7 +21,7 @@ class ReconcileAmsStudentAccount extends Command
     {
         $account = NewStudentAccount::query()->where('student_id', $this->argument('student_id'))->first();
         if ($account === null) {
-            $this->error('No existing New Student Account has this student ID.');
+            $this->error('No existing UHS Student Account has this student ID.');
 
             return self::FAILURE;
         }

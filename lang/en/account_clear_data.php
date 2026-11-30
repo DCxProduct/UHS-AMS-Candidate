@@ -12,7 +12,7 @@ return [
     'deleted' => 'Soft-deleted accounts',
     'all' => 'All accounts',
     'restore' => 'Restore',
-    'restore_students_help' => 'Restore the selected soft-deleted accounts. Restored student accounts remain inactive until activated.',
+    'restore_students_help' => 'Restore the selected soft-deleted accounts. Restored UHS student accounts remain inactive until activated.',
     'cleared' => ':count account(s) cleared.',
     'restored' => ':count account(s) restored.',
 ];

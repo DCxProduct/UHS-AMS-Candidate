@@ -1,12 +1,12 @@
 <?php
 
 return [
-    'navigation_label' => 'បញ្ជីគណនីសិស្សថ្មី',
-    'resource_label' => 'បញ្ជីគណនីសិស្សថ្មី',
-    'resource_plural_label' => 'បញ្ជីគណនីសិស្សថ្មី',
+    'navigation_label' => 'បញ្ជីគណនីសិស្ស UHS',
+    'resource_label' => 'បញ្ជីគណនីសិស្ស UHS',
+    'resource_plural_label' => 'បញ្ជីគណនីសិស្ស UHS',
     'search' => 'ស្វែងរក',
     'sections' => [
-        'account_information' => 'ព័ត៌មានគណនីសិស្ស',
+        'account_information' => 'ព័ត៌មានគណនីសិស្ស UHS',
     ],
     'fields' => [
         'row_number' => 'ល.រ',
