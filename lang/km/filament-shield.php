@@ -16,6 +16,7 @@ return [
         'download_excel' => 'ទាញយក Excel',
         'import_excel' => 'នាំចូល Excel',
         'clear_data' => 'សម្អាតទិន្នន័យ',
+        'restore_any' => 'ស្ដារគណនីឡើងវិញ',
         'pay' => 'បង់ប្រាក់',
         'activate_account' => 'បើកដំណើរការគណនី',
         'deactivate_account' => 'បិទដំណើរការគណនី',

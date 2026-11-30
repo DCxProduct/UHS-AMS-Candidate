@@ -16,6 +16,7 @@ return [
         'download_excel' => 'Download Excel',
         'import_excel' => 'Import Excel',
         'clear_data' => 'Clear Data',
+        'restore_any' => 'Restore Accounts',
         'pay' => 'Pay',
         'activate_account' => 'Activate Account',
         'deactivate_account' => 'Deactivate Account',

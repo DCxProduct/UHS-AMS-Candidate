@@ -1,12 +1,12 @@
 <?php
 
 return [
-    'navigation_label' => 'New Student Accounts',
-    'resource_label' => 'New Student Account',
-    'resource_plural_label' => 'New Student Accounts',
+    'navigation_label' => 'UHS Student Accounts',
+    'resource_label' => 'UHS Student Account',
+    'resource_plural_label' => 'UHS Student Accounts',
     'search' => 'Search',
     'sections' => [
-        'account_information' => 'Student Account Information',
+        'account_information' => 'UHS Student Account Information',
     ],
     'fields' => [
         'row_number' => 'No',
@@ -26,6 +26,11 @@ return [
         'deactivate' => 'Deactivate Account',
         'delete' => 'Delete',
         'actions' => 'Actions',
+    ],
+    'filters' => [
+        'all' => 'All',
+        'active' => 'Active',
+        'inactive' => 'Inactive',
     ],
     'notifications' => [
         'activated' => 'Account activated successfully.',

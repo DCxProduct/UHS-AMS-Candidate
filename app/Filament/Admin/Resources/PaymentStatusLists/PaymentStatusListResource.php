@@ -12,6 +12,7 @@ use App\Filament\Concerns\AdminOnly;
 use App\Models\AmsPaymentRequest;
 use App\Models\PaymentStatusList;
 use App\Models\WorkflowNotification;
+use App\Support\CashierMenuRecordStorage;
 use App\Support\MenuRecordVisibility;
 use App\Support\WorkflowProgressQuery;
 use BackedEnum;
@@ -155,6 +156,7 @@ class PaymentStatusListResource extends Resource
                     });
             })
             ->when(! $includeCleared, function (Builder $query): void {
+                CashierMenuRecordStorage::visible($query);
                 MenuRecordVisibility::visible($query, static::HIDDEN_FLAG);
             })
             ->latest('id');

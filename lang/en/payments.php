@@ -139,7 +139,7 @@ return [
     ],
 
     'actions' => [
-        'clear_data_confirm' => 'Are you sure you want to clear this data?',
+        'clear_data_confirm' => 'Permanently remove the selected records from Payment Records only? If no rows are selected, this applies to all records matching the current search and filters. Original receipts, payment status and application workflow are kept. These list records cannot be restored.',
         'new' => 'Create New',
         'create_payment' => 'Create Record Payment',
         'record_payment' => 'Record Payment',

@@ -250,6 +250,10 @@ class StudentDynamicFormSchema
 
     protected function applyCommonConfig($component, $field, array $config, bool $forceFullWidth = false)
     {
+        if ($component instanceof \Filament\Forms\Components\Field) {
+            CustomFormDefaultData::apply($component, (string) $field->type, $config);
+        }
+
         if (method_exists($component, 'label')) {
             $component->label($this->getTranslatedFieldLabel($field, $config));
         }
@@ -667,12 +671,15 @@ class StudentDynamicFormSchema
         return (string) (
             $option['label_'.$locale]
             ?? $option[$locale]['label'] ?? null
+            ?? (is_string($option[$locale] ?? null) ? $option[$locale] : null)
             ?? $option['label_en'] ?? null
             ?? $option['label'] ?? null
             ?? $option['name_'.$locale] ?? null
             ?? $option['name'] ?? null
             ?? $option['title_'.$locale] ?? null
             ?? $option['title'] ?? null
+            ?? (is_string($option['en'] ?? null) ? $option['en'] : null)
+            ?? (is_string($option['km'] ?? null) ? $option['km'] : null)
             ?? $fallback
         );
     }

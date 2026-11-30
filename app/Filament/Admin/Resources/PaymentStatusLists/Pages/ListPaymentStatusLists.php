@@ -6,7 +6,7 @@ use App\Filament\Admin\Resources\PaymentStatusLists\PaymentStatusListResource;
 use App\Filament\Admin\Resources\PaymentStatusLists\Tables\PaymentStatusListsTable;
 use App\Support\AuditLogger;
 use App\Support\FilamentActionPermissions;
-use App\Support\MenuRecordVisibility;
+use App\Support\PermanentMenuRecordDeletion;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -54,17 +54,18 @@ class ListPaymentStatusLists extends ListRecords
                 ->visible(fn (): bool => FilamentActionPermissions::canForResource(PaymentStatusListResource::class, 'clear_data'))
                 ->requiresConfirmation()
                 ->modalHeading(__('app.clear_data'))
-                ->modalDescription(__('app.clear_data_menu_confirm'))
+                ->modalDescription(__('payment_status_lists.clear_data_confirm'))
                 ->modalSubmitActionLabel(__('app.clear_data'))
                 ->modalCancelActionLabel(__('app.cancel'))
                 ->alpineClickHandler(<<<'JS'
-                    const table = document.querySelector('.fi-ta');
+                    const table = $wire.$el.querySelector('.fi-ta');
                     const tableData = table?._x_dataStack?.find((data) => data.selectedRecords instanceof Set);
+                    if (!tableData) return;
 
                     $wire.mountAction('clear_data', {
-                        selectedRecordKeys: tableData ? [...tableData.selectedRecords] : [],
-                        isTrackingDeselectedRecords: tableData ? tableData.isTrackingDeselectedRecords : false,
-                        deselectedRecordKeys: tableData ? [...tableData.deselectedRecords] : [],
+                        selectedRecordKeys: [...tableData.selectedRecords],
+                        isTrackingDeselectedRecords: tableData.isTrackingDeselectedRecords,
+                        deselectedRecordKeys: [...tableData.deselectedRecords],
                     });
                 JS)
                 ->action(fn (array $arguments) => $this->clearDataFromTableSelection(
@@ -105,12 +106,12 @@ class ListPaymentStatusLists extends ListRecords
             $isTrackingDeselectedRecords,
             $deselectedRecordKeys,
         );
-        $count = MenuRecordVisibility::clearRecords($query, PaymentStatusListResource::HIDDEN_FLAG);
+        $count = PermanentMenuRecordDeletion::paymentStatusList($query);
 
         AuditLogger::log(
             action: 'cleared',
-            description: 'Cleared Payment Status List from this list ('.$count.' records)',
-            metadata: ['module' => 'Payment Status List', 'menu_only' => true],
+            description: 'Permanently deleted Payment Status List records ('.$count.' records)',
+            metadata: ['module' => 'Payment Status List', 'permanent' => true, 'menu_only' => true],
         );
 
         $this->selectedTableRecords = [];
@@ -188,8 +189,11 @@ class ListPaymentStatusLists extends ListRecords
         bool $isTrackingDeselectedRecords = false,
         array $deselectedRecordKeys = [],
     ) {
-        $selectedRecordKeys = array_values(array_filter($selectedRecordKeys));
-        $deselectedRecordKeys = array_values(array_filter($deselectedRecordKeys));
+        $hasExplicitSelection = $selectedRecordKeys !== [];
+        $validKey = fn (mixed $key): bool => (is_int($key) || is_string($key))
+            && ctype_digit((string) $key) && (int) $key > 0;
+        $selectedRecordKeys = array_values(array_filter($selectedRecordKeys, $validKey));
+        $deselectedRecordKeys = array_values(array_filter($deselectedRecordKeys, $validKey));
 
         $query = $this->getFilteredTableQuery();
 
@@ -201,7 +205,7 @@ class ListPaymentStatusLists extends ListRecords
             return $query;
         }
 
-        if (filled($selectedRecordKeys)) {
+        if ($hasExplicitSelection) {
             $query->whereKey($selectedRecordKeys);
         }
 

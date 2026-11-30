@@ -100,7 +100,7 @@ class CanonicalizeCandidateAccounts extends Command
         $this->ensure($matches->count() <= 1, $source, 'matches more than one login account');
         $user = $matches->first();
         if ($user !== null) {
-            $this->ensure(! $user instanceof StudentLogin, $source, 'already belongs to New Student Accounts');
+            $this->ensure(! $user instanceof StudentLogin, $source, 'already belongs to UHS Student Accounts');
             $user = User::withTrashed()->whereKey($user->getKey())->lockForUpdate()->sole();
             $this->ensure(strtolower(trim((string) $user->registration_type)) === 'student', $source, 'matches a staff login account');
             $this->ensure(! $this->isProtectedLogin($user), $source, 'matches a protected admin login');

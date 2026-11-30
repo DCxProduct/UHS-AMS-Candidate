@@ -13,8 +13,10 @@ class CheckUserActive
     public function handle(Request $request, Closure $next)
     {
         $user = $request->user();
+        $current = $user?->fresh();
 
-        if ($user && ! (bool) $user->fresh()?->is_active) {
+        if ($user && (! (bool) $current?->is_active
+            || ($current && method_exists($current, 'trashed') && $current->trashed()))) {
             Notification::make()
                 ->title(NotificationLanguage::trans('auth.account_disabled'))
                 ->danger()

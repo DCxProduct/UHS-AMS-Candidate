@@ -45,6 +45,8 @@ return [
             'system_users' => 'System Users',
             'candidate_list' => 'Candidate List',
             'candidate_lists' => 'Candidate Lists',
+            'new_student_account' => 'UHS Student Account',
+            'new_student_accounts' => 'UHS Student Accounts',
             'role' => 'Role',
             'roles' => 'Roles',
             'payment' => 'Payment',

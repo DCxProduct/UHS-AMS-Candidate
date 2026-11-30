@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Models\WorkflowNotification;
 use App\Services\CandidateIdGenerator;
 use App\Services\CandidatePaymentRecorder;
+use App\Support\ApplicationMenuRecordStorage;
 use App\Support\CandidateStatisticsSynchronizer;
 use App\Support\PassedResultMenuOptions;
 use App\Support\StatisticsMenuOptions;
@@ -130,6 +131,8 @@ class MenuClearDataWorkflowIsolationTest extends TestCase
         $outsideBefore = $this->capture($outside, $outsidePayment);
         $component = $this->list($menu, $form);
         $this->filterList($component, $menu, true, $filterValue)->assertCanSeeTableRecords([$firstRecord, $excludedRecord])->assertCanNotSeeTableRecords([$outsideRecord]);
+        $component->call('clearDataFromTableSelection', [null, 0]);
+        $this->assertSame($firstBefore, $this->capture($first, $firstPayment));
         $component->call('clearDataFromTableSelection', [$outsideRecord->id]);
         $this->assertSame($outsideBefore, $this->capture($outside, $outsidePayment));
         $component->call('clearDataFromTableSelection', [], true, [$excludedRecord->id]);
@@ -220,6 +223,52 @@ class MenuClearDataWorkflowIsolationTest extends TestCase
         $this->assertSame('paid', $payment->fresh()->status_payt);
     }
 
+    public function test_application_list_deletion_is_not_recreated_by_workflow_or_form_updates(): void
+    {
+        [$form, $entry, $payment] = $this->fixture('applications', 'PERMANENT_LIST');
+        $this->list('applications', $form)->call('clearDataFromTableSelection', [$entry->id]);
+        $this->assertDatabaseMissing('application_list_records', ['id' => $entry->id]);
+        $workflow = $entry->fresh()->workflow_snapshot;
+        $progress = data_get($entry->fresh()->data, 'workflow_progress');
+
+        DB::table('custom_form_entries')->where('id', $entry->id)->update(['review_note' => 'Later workflow update']);
+        CandidateStatisticsSynchronizer::syncForm($form);
+        $form->update(['is_active' => false]);
+        $form->update(['is_active' => true]);
+        $this->assertDatabaseMissing('application_list_records', ['id' => $entry->id]);
+        $this->assertSame($workflow, $entry->fresh()->workflow_snapshot);
+        $this->assertSame($progress, data_get($entry->fresh()->data, 'workflow_progress'));
+        $this->assertSame('paid', $payment->fresh()->status_payt);
+        $this->list('applications', $form)->assertCanNotSeeTableRecords([$entry]);
+        $this->assertOtherMenuVisibility('applications', $entry, $payment, false);
+    }
+
+    public function test_application_list_backfill_preserves_existing_hidden_rows_and_source_history(): void
+    {
+        $migration = require database_path('migrations/2026_11_30_000002_create_application_menu_records.php');
+        $migration->down();
+        [, $visible] = $this->fixture('applications', 'VISIBLE_BACKFILL');
+        [, $hidden, $payment] = $this->fixture('applications', 'HIDDEN_BACKFILL');
+        DB::table('custom_form_entries')->where('id', $hidden->id)->update(['form_entries_deleted_at' => now()]);
+        $before = $this->capture($hidden, $payment);
+        $migration->up();
+        $this->assertDatabaseHas('application_list_records', ['id' => $visible->id]);
+        $this->assertDatabaseMissing('application_list_records', ['id' => $hidden->id]);
+        $this->assertSame($before, $this->capture($hidden, $payment));
+    }
+
+    public function test_application_list_row_and_source_clear_marker_roll_back_together(): void
+    {
+        [, $entry, $payment] = $this->fixture('applications', 'ROLLBACK_LIST');
+        $before = $this->capture($entry, $payment);
+        DB::beginTransaction();
+        $this->assertSame(1, ApplicationMenuRecordStorage::clear(CustomFormEntry::query()->whereKey($entry->id)));
+        $this->assertDatabaseMissing('application_list_records', ['id' => $entry->id]);
+        DB::rollBack();
+        $this->assertDatabaseHas('application_list_records', ['id' => $entry->id]);
+        $this->assertSame($before, $this->capture($entry, $payment));
+    }
+
     private function fixture(string $menu, string $name, ?CustomForm $form = null): array
     {
         $isExit = in_array($menu, ['exit_statistics', 'passed_exit'], true);
@@ -304,6 +353,11 @@ class MenuClearDataWorkflowIsolationTest extends TestCase
     private function assertPreserved(string $menu, CustomFormEntry $entry, Payment $payment, array $before): void
     {
         $after = $this->capture($entry, $payment);
+        if ($menu === 'applications') {
+            $this->assertDatabaseMissing('application_list_records', ['id' => $entry->id]);
+        } elseif ($menu === 'payment_status') {
+            $this->assertDatabaseMissing('payment_status_list_records', ['id' => $entry->id]);
+        }
         $key = 'entry';
         $column = $this->deletedColumn($menu);
         $this->assertNotNull($after[$key][$column]);

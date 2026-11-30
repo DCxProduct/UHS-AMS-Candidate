@@ -427,6 +427,7 @@ return [
     'clear_data' => 'Clear Data',
     'clear_data_confirm' => 'Are you sure you want to clear this data?',
     'clear_data_menu_confirm' => 'Are you sure you want to clear this data?',
+    'clear_applications_permanently_confirm' => 'Permanently remove the selected records from this application list only? If no rows are selected, this applies to all records matching the current search and filters. Source applications, workflow progress, payment history and other menus are kept. These list records cannot be restored.',
     'clear_statistics_permanently_confirm' => 'This will permanently delete the selected or filtered statistics records. Deleted statistics cannot be restored. Applications and workflow history will be kept.',
     'create_form_entry' => 'Create :name',
     'no_entries' => 'No :name Entries',

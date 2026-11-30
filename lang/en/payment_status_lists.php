@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'clear_data_confirm' => 'Permanently remove the selected records from Payment Status List only? If no rows are selected, this applies to all records matching the current search and filters. Applications, payments and workflow history are kept. These list records cannot be restored.',
     'navigation_label' => 'Payment Status List',
     'resource_label' => 'Payment Status List',
     'resource_plural_label' => 'Payment Status List',
