@@ -8,6 +8,7 @@ use App\Support\LocalizedDate;
 use Chanthoeun\FilamentCustomForms\Models\CustomForm;
 use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
 use Chanthoeun\FilamentDocumentBuilder\Models\DocumentTemplate;
+use Chanthoeun\FilamentDocumentBuilder\Support\PdfPreviewImages;
 use Chanthoeun\FilamentDocumentBuilder\Support\PdfTableLayout;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -1263,6 +1264,18 @@ class DocumentRenderer
         $htmlContent = $this->processHtmlContent($template, $data);
 
         return $this->generatePdfFromHtml($template, $htmlContent);
+    }
+
+    public function renderPreview(DocumentTemplate $template, array|object $data = [])
+    {
+        $htmlContent = PdfPreviewImages::prepare($this->processHtmlContent($template, $data));
+        $preview = clone $template;
+        $preview->page_settings = array_merge($template->page_settings ?? [], [
+            'curlTimeout' => 2,
+            'curlExecutionTimeout' => 5,
+        ]);
+
+        return $this->generatePdfFromHtml($preview, $htmlContent);
     }
 
     public function renderMultiple(DocumentTemplate $template, iterable $records)

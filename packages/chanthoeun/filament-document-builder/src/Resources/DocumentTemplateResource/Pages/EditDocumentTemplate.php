@@ -2,17 +2,10 @@
 
 namespace Chanthoeun\FilamentDocumentBuilder\Resources\DocumentTemplateResource\Pages;
 
-use Chanthoeun\FilamentDocumentBuilder\Models\DocumentTemplate;
 use Chanthoeun\FilamentDocumentBuilder\Resources\DocumentTemplateResource;
-use Chanthoeun\FilamentDocumentBuilder\Services\DocumentRenderer;
-use Chanthoeun\FilamentDocumentBuilder\Support\LayoutTemplates;
-use App\Support\FilamentActionPermissions;
+use Chanthoeun\FilamentDocumentBuilder\Resources\DocumentTemplateResource\Actions\PreviewDocumentTemplateAction;
 use Filament\Actions;
-use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
-use Illuminate\Support\Str;
 
 class EditDocumentTemplate extends EditRecord
 {
@@ -26,10 +19,11 @@ class EditDocumentTemplate extends EditRecord
 
         return $data;
     }
+
     protected function getHeaderActions(): array
     {
         return [
-
+            PreviewDocumentTemplateAction::make(),
             Actions\DeleteAction::make(),
         ];
     }
