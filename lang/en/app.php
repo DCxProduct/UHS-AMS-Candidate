@@ -314,6 +314,8 @@ return [
     'save' => 'Save',
     'close' => 'Close',
     'save_changes' => 'Save Changes',
+    'confirm_save_application' => 'Save application changes?',
+    'confirm_save_application_description' => 'Please check the candidate information before saving. The application workflow status and payment history will stay the same.',
     'cancel' => 'Cancel',
     'next' => 'Next',
     'previous' => 'Previous',

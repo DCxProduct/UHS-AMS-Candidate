@@ -10,6 +10,7 @@ use App\Support\CandidateFormPdfPreview;
 use App\Support\NotificationLanguage;
 use App\Support\ProfileFormData;
 use App\Support\SubmissionNextSteps;
+use App\Support\StaffApplicationDataEditor;
 use App\Support\WorkflowActionFeedback;
 use App\Support\WorkflowButtons;
 use App\Support\WorkflowResubmissionStaffMessages;
@@ -22,7 +23,10 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Wizard;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -72,6 +76,10 @@ class EditCustomFormEntry extends EditRecord
 
     public function isLockedForEditing(): bool
     {
+        if (StaffApplicationDataEditor::canEdit($this->record)) {
+            return false;
+        }
+
         $slug = $this->record->customForm?->slug;
         $status = $this->entryStatus();
 
@@ -95,15 +103,21 @@ class EditCustomFormEntry extends EditRecord
         $actions = [];
 
         $actions[] = Action::make('save')
-            ->label(fn (): string => WorkflowButtons::label($this->record, 'submitted', __('app.done')))
-            ->icon(fn (): ?string => WorkflowButtons::icon($this->record, 'submitted'))
-            ->color(fn (): string => WorkflowButtons::color($this->record, 'submitted', 'primary'))
+            ->label(fn (): string => StaffApplicationDataEditor::canEdit($this->record) ? __('app.save') : WorkflowButtons::label($this->record, 'submitted', __('app.done')))
+            ->icon(fn (): ?string => StaffApplicationDataEditor::canEdit($this->record) ? null : WorkflowButtons::icon($this->record, 'submitted'))
+            ->color(fn (): string => StaffApplicationDataEditor::canEdit($this->record) ? 'primary' : WorkflowButtons::color($this->record, 'submitted', 'primary'))
             ->keyBindings(['mod+s'])
-            ->requiresConfirmation(fn (): bool => $this->isSubmitPopupActive())
-            ->modalHeading($this->submitPopupTitle())
-            ->modalDescription($this->submitPopupDescription())
-            ->modalSubmitActionLabel($this->submitPopupConfirmLabel())
-            ->modalCancelActionLabel($this->submitPopupCancelLabel())
+            ->requiresConfirmation(fn (): bool => StaffApplicationDataEditor::canEdit($this->record) || $this->isSubmitPopupActive())
+            ->modalHidden(fn (): bool => ! StaffApplicationDataEditor::canEdit($this->record) && ! $this->isSubmitPopupActive())
+            ->modalWidth(Width::Medium)
+            ->modalAlignment(Alignment::Center)
+            ->modalFooterActionsAlignment(Alignment::Center)
+            ->modalIcon('heroicon-o-exclamation-triangle')
+            ->modalIconColor('danger')
+            ->modalHeading(fn (): string => StaffApplicationDataEditor::canEdit($this->record) ? __('app.confirm_save_application') : $this->submitPopupTitle())
+            ->modalDescription(fn (): string => StaffApplicationDataEditor::canEdit($this->record) ? __('app.confirm_save_application_description') : $this->submitPopupDescription())
+            ->modalSubmitActionLabel(fn (): string => StaffApplicationDataEditor::canEdit($this->record) ? __('app.save_changes') : $this->submitPopupConfirmLabel())
+            ->modalCancelActionLabel(fn (): string => StaffApplicationDataEditor::canEdit($this->record) ? __('app.cancel') : $this->submitPopupCancelLabel())
             ->action(function (): void {
                 try {
                     $this->save();
@@ -112,7 +126,7 @@ class EditCustomFormEntry extends EditRecord
                 }
             })
             ->hidden(fn () => $this->isLockedForEditing() || $this->hasWizardBeforeFinalStep()
-                || ! WorkflowButtons::allows($this->record, 'submitted'));
+                || (! StaffApplicationDataEditor::canEdit($this->record) && ! WorkflowButtons::allows($this->record, 'submitted')));
 
         $actions[] = Action::make('back')
             ->label(__('student_profile.back'))
@@ -151,7 +165,7 @@ class EditCustomFormEntry extends EditRecord
         $actions[] = Action::make('save_draft')
             ->label(__('student_profile.save_as_draft'))
             ->color('info')
-            ->hidden(fn () => $this->isLockedForEditing()
+            ->hidden(fn () => StaffApplicationDataEditor::canEdit($this->record) || $this->isLockedForEditing()
                 || ($this->hasWizardOnFirstStep() && ! CustomForm::isProfileSlug($this->record->customForm?->slug))
                 || $this->entryStatus() !== 'draft')
             ->action(function (): void {
@@ -198,6 +212,12 @@ class EditCustomFormEntry extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        if (CustomFormEntryResource::currentUserCanManageForms()) {
+            Gate::authorize('update', $this->record);
+
+            return ['data' => $data['data'] ?? []];
+        }
+
         if ($this->isLockedForEditing()) {
             $this->halt();
         }
@@ -271,6 +291,17 @@ class EditCustomFormEntry extends EditRecord
         return $data;
     }
 
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        if (CustomFormEntryResource::currentUserCanManageForms()) {
+            $this->record = StaffApplicationDataEditor::update($record, $data['data'] ?? []);
+
+            return $this->record;
+        }
+
+        return parent::handleRecordUpdate($record, $data);
+    }
+
     protected function afterSave(): void
     {
         if (! $this->shouldResetToPendingAfterSave) {
@@ -337,7 +368,8 @@ class EditCustomFormEntry extends EditRecord
 
     protected function canEditSubmittedProfile(): bool
     {
-        return $this->record->customForm?->slug === 'profile'
+        return ! StaffApplicationDataEditor::canEdit($this->record)
+            && $this->record->customForm?->slug === 'profile'
             && $this->entryStatus() !== 'draft'
             && ! $this->profileIsPermanentlyLocked();
     }
@@ -428,6 +460,10 @@ class EditCustomFormEntry extends EditRecord
 
     protected function getRedirectUrl(): string
     {
+        if (CustomFormEntryResource::currentUserCanManageForms()) {
+            return $this->getBackUrl();
+        }
+
         if (! $this->isSavingDraft && ($nextStepsUrl = SubmissionNextSteps::redirectUrl($this->record))) {
             return $nextStepsUrl;
         }
@@ -575,6 +611,10 @@ class EditCustomFormEntry extends EditRecord
     {
         parent::mount($record);
 
+        if (CustomFormEntryResource::currentUserCanManageForms()) {
+            return;
+        }
+
         $this->form->fill(
             app(ProfileFormData::class)->prefillStateForForm(
                 $this->record->custom_form_id,
@@ -585,10 +625,6 @@ class EditCustomFormEntry extends EditRecord
 
         $status = $this->entryStatus();
         $slug = $this->record->customForm?->slug;
-
-        if (CustomFormEntryResource::currentUserCanManageForms()) {
-            $this->form->disabled();
-        }
 
         if ($slug === 'profile' && $this->isLockedForEditing()) {
             if (! $this->viewSubmitted && ! $this->isEditingProfile
