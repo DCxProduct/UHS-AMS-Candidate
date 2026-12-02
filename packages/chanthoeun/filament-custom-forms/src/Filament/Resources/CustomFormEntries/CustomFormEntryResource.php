@@ -90,11 +90,11 @@ class CustomFormEntryResource extends Resource
                 (int) $form->id
             );
 
-            /*
-            |--------------------------------------------------------------------------
-            | Prevent opening closed/not-open forms directly
-            |--------------------------------------------------------------------------
-            */
+            // Unopened forms only redirect to a notice; no completed Profile is needed to read it.
+            if (ClosingDateWorkflow::shouldShowNotOpenNotice((int) $form->id)) {
+                return true;
+            }
+
             if (! (
                 $workflow['can_open_form']
                 ?? $workflow['can_submit']
@@ -347,6 +347,9 @@ class CustomFormEntryResource extends Resource
                             ) || (
                                 request()->is('contact-us*')
                                 && (int) request()->query('form_id') === $formId
+                            ) || (
+                                request()->is('form-not-open/*')
+                                && (int) request()->route('form') === $formId
                             );
                     });
             }
@@ -746,7 +749,8 @@ class CustomFormEntryResource extends Resource
             return true;
         }
 
-        return ClosingDateWorkflow::canOpenCustomFormId($formId);
+        return ClosingDateWorkflow::canOpenCustomFormId($formId)
+            || \App\Support\NotOpenNotice::shouldShowInNavigation($formId);
     }
 
     protected static function formShouldShowContact(int $formId): bool

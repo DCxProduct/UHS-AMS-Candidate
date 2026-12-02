@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\ClosingDates\Tables;
 
 use App\Filament\Admin\Resources\ClosingDates\ClosingDateResource;
+use App\Filament\Admin\Resources\ClosingDates\Actions\SubmissionNextStepsAction;
 use App\Models\ClosingDate;
 use App\Models\DegreeLevel;
 use App\Support\CaseInsensitiveSearch;
@@ -120,6 +121,8 @@ class ClosingDatesTable
             ->filtersFormColumns(['default' => 1, 'md' => 3])
             ->deferFilters(false)
             ->recordActions([
+                SubmissionNextStepsAction::make(),
+
                 ActionGroup::make([
                     EditAction::make()
                         ->label(__('closing_dates.edit'))

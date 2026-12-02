@@ -9,6 +9,7 @@ return [
     ],
     'enabled' => 'Show the next steps page after submission',
     'title' => 'Please review and verify your information',
+    'default_message' => 'Please review your information and uploaded documents before continuing with your application.',
     'heading_en' => 'Page heading (English)',
     'heading_km' => 'Page heading (Khmer)',
     'continue_label_en' => 'Continue button text (English)',

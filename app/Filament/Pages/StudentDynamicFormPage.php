@@ -76,6 +76,12 @@ class StudentDynamicFormPage extends Page implements HasForms
 
         $workflow = ClosingDateWorkflow::checkByCustomFormId((int) $this->customForm->id);
 
+        if (ClosingDateWorkflow::shouldShowNotOpenNotice($this->customForm->id)) {
+            $this->redirect(\App\Filament\Student\Pages\FormNotOpen::getUrl(['form' => $this->customForm->id]));
+
+            return;
+        }
+
         if ($workflow['show_contact'] ?? false) {
             $this->redirect('/contact-us?form_id='.$this->customForm->id, navigate: false);
 

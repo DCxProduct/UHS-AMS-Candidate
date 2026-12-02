@@ -2,6 +2,7 @@
 
 namespace Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\Pages;
 
+use App\Filament\Student\Pages\FormNotOpen;
 use App\Models\CandidateSubmitPopupSetting;
 use App\Support\ClosingDateWorkflow;
 use App\Support\ProfileFormData;
@@ -59,6 +60,19 @@ class CreateCustomFormEntry extends CreateRecord
 
     public function mount(): void
     {
+        $formId = CustomFormEntryResource::normalizeFormId(CustomFormEntryResource::requestedFormId());
+        $user = auth()->user();
+
+        if ($user?->registration_type === 'student'
+            && ! (method_exists($user, 'hasEffectiveStaffRole') && $user->hasEffectiveStaffRole())
+            && $formId && ClosingDateWorkflow::shouldShowNotOpenNotice($formId)) {
+            $form = CustomForm::query()->findOrFail($formId);
+            abort_unless(CustomFormEntryResource::canCurrentUserAccessForm($form), 403);
+            $this->redirect(FormNotOpen::getUrl(['form' => $formId]));
+
+            return;
+        }
+
         parent::mount();
 
         $this->loadExistingDraft();

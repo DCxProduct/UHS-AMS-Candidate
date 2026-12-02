@@ -58,6 +58,20 @@ class ClosingDateWorkflow
         );
 
         if (! $closingDate) {
+            // A configured notice can be published before the first schedule is created.
+            if (NotOpenNotice::isEnabled($form)) {
+                return [
+                    ...self::openWithoutRule(),
+                    'state' => self::STATE_HIDDEN,
+                    'status' => 'not_open',
+                    'can_see_form' => false,
+                    'can_open_form' => false,
+                    'can_submit' => false,
+                    'title' => __('app.application_not_open_title'),
+                    'message' => __('app.application_not_open_message'),
+                ];
+            }
+
             return self::openWithoutRule();
         }
 
@@ -181,6 +195,11 @@ class ClosingDateWorkflow
         return (bool) (self::checkByCustomFormId($customFormId)['show_contact'] ?? false);
     }
 
+    public static function shouldShowNotOpenNotice(?int $customFormId): bool
+    {
+        return self::checkByCustomFormId($customFormId)['state'] === self::STATE_HIDDEN;
+    }
+
     public static function isHidden(?int $customFormId): bool
     {
         return (self::checkByCustomFormId($customFormId)['state'] ?? self::STATE_OPEN) === self::STATE_HIDDEN;
@@ -246,13 +265,7 @@ class ClosingDateWorkflow
             ];
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Status not open
-        |--------------------------------------------------------------------------
-        | Student does not see feature and direct URL is blocked.
-        |--------------------------------------------------------------------------
-        */
+        // Legacy Not Open schedules remain hidden from the sidebar.
         if (in_array($status, ['not_open', 'notopen', 'inactive', 'draft', 'pending'], true)) {
             return [
                 'state' => self::STATE_HIDDEN,

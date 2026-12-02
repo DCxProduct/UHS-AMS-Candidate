@@ -461,6 +461,8 @@ return [
     'registrar_support_position' => 'ផ្នែកជំនួយការចុះឈ្មោះ',
 
     'form_currently_available' => 'ទម្រង់នេះកំពុងបើកឱ្យប្រើប្រាស់។',
+    'application_not_open_title' => 'ពាក្យមិនទាន់បានបើក',
+    'application_not_open_message' => 'សូមរង់ចាំរហូតដល់ពេលបើកទទួលពាក្យ។',
     'application_not_open_yet' => 'ពាក្យស្នើសុំនេះមិនទាន់បើកទេ។',
 
     'login_account_not_found' => 'រកមិនឃើញគណនីដែលមានអ៊ីមែល ឬលេខទូរស័ព្ទនេះទេ។',

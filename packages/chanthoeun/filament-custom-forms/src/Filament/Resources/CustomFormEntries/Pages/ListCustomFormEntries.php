@@ -2,8 +2,10 @@
 
 namespace Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\Pages;
 
+use App\Filament\Student\Pages\FormNotOpen;
 use App\Models\ClosingDate;
 use App\Support\AuditLogger;
+use App\Support\ClosingDateWorkflow;
 use App\Support\FilamentActionPermissions;
 use App\Support\PermanentMenuRecordDeletion;
 use Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\CustomFormEntryResource;
@@ -47,6 +49,12 @@ class ListCustomFormEntries extends ListRecords
             return;
         }
 
+        if ($this->currentUserUsesCandidateFlow() && ClosingDateWorkflow::shouldShowNotOpenNotice($customForm->id)) {
+            $this->redirect(FormNotOpen::getUrl(['form' => $customForm->id]));
+
+            return;
+        }
+
         /*
         |--------------------------------------------------------------------------
         | Closed Form
@@ -62,13 +70,7 @@ class ListCustomFormEntries extends ListRecords
             return;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Not Open Form
-        |--------------------------------------------------------------------------
-        | Keep the old workflow: block direct access.
-        |--------------------------------------------------------------------------
-        */
+        // Forms with no opening schedule keep their existing access restriction.
         if (
             $customForm->slug !== 'profile'
             && ! ClosingDate::isCustomFormOpen($customForm->id)
