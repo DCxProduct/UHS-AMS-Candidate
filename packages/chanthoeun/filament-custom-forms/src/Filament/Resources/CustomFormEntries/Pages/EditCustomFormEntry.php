@@ -2,9 +2,11 @@
 
 namespace Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\Pages;
 
+use App\Filament\Actions\PreviewCandidateFormAction;
 use App\Models\CandidateSubmitPopupSetting;
 use App\Models\User;
 use App\Support\DashboardUserAccess;
+use App\Support\CandidateFormPdfPreview;
 use App\Support\NotificationLanguage;
 use App\Support\ProfileFormData;
 use App\Support\SubmissionNextSteps;
@@ -123,7 +125,11 @@ class EditCustomFormEntry extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        $actions = [];
+        $actions = [PreviewCandidateFormAction::make(
+            fn () => $this->record->customForm,
+            fn (): array => data_get(CandidateFormPdfPreview::formState($this->form), 'data', []) ?? [],
+            fn () => $this->record,
+        )];
 
         if ($this->canEditSubmittedProfile()) {
             $actions[] = Action::make('edit_profile')

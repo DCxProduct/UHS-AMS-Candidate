@@ -141,7 +141,13 @@ class DocumentTemplatePreviewTest extends TestCase
         $this->assertStringNotContainsString('preview-file', $actual);
     }
 
-    public function test_real_pdf_preview_with_missing_images_completes_in_a_web_request_context_without_saving(): void
+    public static function renderingModes(): array
+    {
+        return ['preview' => ['renderPreview'], 'download' => ['render'], 'bulk download' => ['renderMultiple']];
+    }
+
+    #[DataProvider('renderingModes')]
+    public function test_real_pdf_with_missing_images_completes_in_a_web_request_context_without_saving(string $method): void
     {
         $template = $this->template();
         $template->update(['content' => '<p>Preview</p><img src="/livewire-abcd/preview-file/missing.png?expires=1" width="78" height="78">']);
@@ -152,10 +158,11 @@ class DocumentTemplatePreviewTest extends TestCase
         try {
             $_SERVER['HTTP_HOST'] = '127.0.0.1:8000';
             $_SERVER['SCRIPT_NAME'] = '/index.php';
-            $pdf = app(DocumentRenderer::class)->renderPreview($template);
+            $data = $method === 'renderMultiple' ? [$this->operator] : [];
+            $pdf = app(DocumentRenderer::class)->{$method}($template, $data);
             $this->assertStringStartsWith('%PDF-', $pdf->output());
-            $this->assertSame(2.0, $pdf->getMpdf()->curlTimeout);
-            $this->assertSame(5.0, $pdf->getMpdf()->curlExecutionTimeout);
+            $this->assertEquals(2, $pdf->getMpdf()->curlTimeout);
+            $this->assertEquals(5, $pdf->getMpdf()->curlExecutionTimeout);
         } finally {
             if ($host === null) {
                 unset($_SERVER['HTTP_HOST']);

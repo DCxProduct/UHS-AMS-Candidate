@@ -2,9 +2,11 @@
 
 namespace Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\Pages;
 
+use App\Filament\Actions\PreviewCandidateFormAction;
 use App\Filament\Student\Pages\FormNotOpen;
 use App\Models\CandidateSubmitPopupSetting;
 use App\Support\ClosingDateWorkflow;
+use App\Support\CandidateFormPdfPreview;
 use App\Support\ProfileFormData;
 use App\Support\SubmissionNextSteps;
 use App\Support\WorkflowActionFeedback;
@@ -94,6 +96,11 @@ class CreateCustomFormEntry extends CreateRecord
     protected function getHeaderActions(): array
     {
         return [
+            PreviewCandidateFormAction::make(
+                fn () => CustomForm::query()->find($this->form_id ?? data_get($this->data, 'custom_form_id')),
+                fn (): array => data_get(CandidateFormPdfPreview::formState($this->form), 'data', []) ?? [],
+                fn () => $this->draftEntryId ? CustomFormEntry::query()->findOrFail($this->draftEntryId) : null,
+            ),
             Action::make('save_draft')
                 ->label(__('student_profile.save_as_draft'))
                 ->color('info')

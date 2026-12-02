@@ -2,10 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Actions\PreviewCandidateFormAction;
 use App\Filament\Concerns\StudentOnly;
 use App\Models\CandidateSubmitPopupSetting;
 use App\Support\AuditLogger;
 use App\Support\CandidateApplicationContext;
+use App\Support\CandidateFormPdfPreview;
 use App\Support\ClosingDateWorkflow;
 use App\Support\NotificationLanguage;
 use App\Support\ProfileFormData;
@@ -121,6 +123,14 @@ class StudentDynamicFormPage extends Page implements HasForms
             )
             ->statePath('data')
             ->columns(12);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [PreviewCandidateFormAction::make(
+            fn () => $this->customForm ?? null,
+            fn (): array => CandidateFormPdfPreview::formState($this->form),
+        )];
     }
 
     public function setSection(int $index): void
