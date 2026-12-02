@@ -192,7 +192,9 @@ class CandidateApplicationTypeSwitchTest extends TestCase
         $this->assertContains(DashboardMetrics::customFormEntryUrl($profile->id), $visibleUrls);
         $dashboard = $this->get('/dashboard')->assertOk()->assertSee(DashboardMetrics::customFormEntryUrl($master->id));
         $this->get('/custom-form-entries/create?form_id='.$master->id)->assertOk();
-        $this->get('/custom-form-entries/create?form_id='.$profile->id)->assertOk();
+        $this->get('/custom-form-entries/create?form_id='.$profile->id)->assertRedirect(CustomFormEntryResource::getUrl('index', [
+            'tableFilters' => ['custom_form_id' => ['value' => $profile->id]],
+        ]));
         Livewire::withQueryParams(['form_id' => (string) $master->id])->test(CreateCustomFormEntry::class, ['form_id' => (string) $master->id])
             ->set('data.data.application_note', 'Current Master draft')->callAction('save_draft')->assertHasNoFormErrors();
         $beforeWrites = CustomFormEntry::query()->orderBy('id')->get()->map->getRawOriginal()->all();

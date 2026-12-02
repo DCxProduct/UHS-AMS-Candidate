@@ -11,6 +11,34 @@ use Illuminate\Support\Facades\Schema;
 
 class SubmissionNextSteps
 {
+    public static function defaultText(): array
+    {
+        $defaults = [];
+        foreach (['en', 'km'] as $locale) {
+            foreach ([
+                'heading' => 'submitted',
+                'title' => 'title',
+                'message' => 'default_message',
+                'continue_label' => 'continue',
+            ] as $field => $translation) {
+                $defaults[$field.'_'.$locale] = __('submission_next_steps.'.$translation, [], $locale);
+            }
+        }
+
+        return $defaults;
+    }
+
+    public static function withDefaults(array $settings): array
+    {
+        foreach (self::defaultText() as $field => $default) {
+            if (blank($settings[$field] ?? null)) {
+                $settings[$field] = $default;
+            }
+        }
+
+        return $settings;
+    }
+
     public static function content(?CustomForm $form): ?array
     {
         return self::renderSettings($form?->submission_next_steps ?? []);
@@ -37,23 +65,20 @@ class SubmissionNextSteps
 
         $locale = app()->getLocale() === 'km' ? 'km' : 'en';
         $fallback = $locale === 'km' ? 'en' : 'km';
+        $defaults = self::defaultText();
         $text = static fn (string $key): string => trim((string) (
             filled($settings[$key.'_'.$locale] ?? null)
                 ? $settings[$key.'_'.$locale]
-                : ($settings[$key.'_'.$fallback] ?? '')
+                : (filled($settings[$key.'_'.$fallback] ?? null)
+                    ? $settings[$key.'_'.$fallback]
+                    : $defaults[$key.'_'.$locale])
         ));
-        $title = $text('title');
-        $message = $text('message');
-
-        if ($title === '' && $message === '') {
-            return null;
-        }
 
         return [
-            'heading' => $text('heading') ?: __('submission_next_steps.submitted'),
-            'title' => $title ?: __('submission_next_steps.title'),
-            'message' => $message,
-            'continue_label' => $text('continue_label') ?: __('submission_next_steps.continue'),
+            'heading' => $text('heading'),
+            'title' => $text('title'),
+            'message' => $text('message'),
+            'continue_label' => $text('continue_label'),
         ];
     }
 
@@ -136,6 +161,8 @@ class SubmissionNextSteps
 
     public static function updateSettings(int $formId, array $settings): CustomForm
     {
+        $settings = self::withDefaults($settings);
+
         return DB::transaction(function () use ($formId, $settings): CustomForm {
             $form = CustomForm::query()->where('is_active', true)->lockForUpdate()->findOrFail($formId);
             self::freezeSubmittedEntries($form);

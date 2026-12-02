@@ -314,6 +314,8 @@ return [
     'save' => 'Save',
     'close' => 'Close',
     'save_changes' => 'Save Changes',
+    'confirm_save_application' => 'Save application changes?',
+    'confirm_save_application_description' => 'Please check the candidate information before saving. The application workflow status and payment history will stay the same.',
     'cancel' => 'Cancel',
     'next' => 'Next',
     'previous' => 'Previous',
@@ -461,6 +463,8 @@ return [
     'registrar_support_position' => 'Registration Support',
 
     'form_currently_available' => 'This form is currently available.',
+    'application_not_open_title' => 'Applications are not open yet',
+    'application_not_open_message' => 'Please wait for the application period to open.',
     'application_not_open_yet' => 'This application is not open yet.',
 
     'login_account_not_found' => 'No account found with this email or phone number.',

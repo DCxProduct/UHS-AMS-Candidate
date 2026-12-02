@@ -314,6 +314,8 @@ return [
     'save' => 'រក្សាទុក',
     'close' => 'បិទ',
     'save_changes' => 'រក្សាទុកការកែប្រែ',
+    'confirm_save_application' => 'រក្សាទុកការកែប្រែពាក្យសុំ?',
+    'confirm_save_application_description' => 'សូមពិនិត្យព័ត៌មានបេក្ខជនមុនពេលរក្សាទុក។ ស្ថានភាពដំណើរការពាក្យសុំ និងប្រវត្តិបង់ប្រាក់នឹងនៅដដែល។',
     'cancel' => 'បោះបង់',
     'next' => 'បន្ទាប់',
     'previous' => 'ថយក្រោយ',
@@ -461,6 +463,8 @@ return [
     'registrar_support_position' => 'ផ្នែកជំនួយការចុះឈ្មោះ',
 
     'form_currently_available' => 'ទម្រង់នេះកំពុងបើកឱ្យប្រើប្រាស់។',
+    'application_not_open_title' => 'ពាក្យមិនទាន់បានបើក',
+    'application_not_open_message' => 'សូមរង់ចាំរហូតដល់ពេលបើកទទួលពាក្យ។',
     'application_not_open_yet' => 'ពាក្យស្នើសុំនេះមិនទាន់បើកទេ។',
 
     'login_account_not_found' => 'រកមិនឃើញគណនីដែលមានអ៊ីមែល ឬលេខទូរស័ព្ទនេះទេ។',

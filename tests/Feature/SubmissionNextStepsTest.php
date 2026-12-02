@@ -52,7 +52,7 @@ class SubmissionNextStepsTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_closing_date_menu_can_configure_each_form_including_profile_without_changing_schedules(): void
+    public function test_closing_date_row_actions_can_configure_each_form_including_profile_without_changing_schedules(): void
     {
         $form = $this->form();
         $profile = CustomForm::query()->where('slug', 'profile')->firstOrFail();
@@ -60,24 +60,32 @@ class SubmissionNextStepsTest extends TestCase
             'name' => 'Intake', 'type' => ClosingDate::customFormTypeKey($form->id),
             'status' => 'open', 'start_date' => today(), 'end_date' => today()->addWeek(),
         ]);
+        $profileSchedule = ClosingDate::query()->create([
+            'name' => 'Legacy profile schedule', 'type' => ClosingDate::customFormTypeKey($profile->id),
+            'status' => 'open', 'start_date' => today(), 'end_date' => today()->addWeek(),
+        ]);
         $before = $schedule->fresh()->getAttributes();
+        $profileBefore = $profileSchedule->fresh()->getAttributes();
         $profileAvailability = ClosingDateWorkflow::checkByCustomFormId($profile->id);
         $admin = $this->user('admin');
         $admin->assignRole(Role::findOrCreate('admin', 'web'));
         $this->actingAs($admin);
 
-        $component = Livewire::test(ListClosingDates::class)->assertActionVisible('submission_next_steps');
-        $component->callAction('submission_next_steps', data: ['custom_form_id' => $form->id, ...$this->settings()])
-            ->assertHasNoActionErrors();
-        $component->callAction('submission_next_steps', data: [
-            'custom_form_id' => $profile->id, ...$this->settings(), 'title_km' => 'សារសម្រាប់ប្រវត្តិរូប',
+        $action = TestAction::make('submission_next_steps')->table($schedule);
+        $profileAction = TestAction::make('submission_next_steps')->table($profileSchedule);
+        $component = Livewire::test(ListClosingDates::class)
+            ->assertActionDoesNotExist('submission_next_steps')->assertActionVisible($action);
+        $component->mountAction($action)->assertActionDataSet([
+            'custom_form_id' => $form->id, 'is_active' => true, ...SubmissionNextSteps::defaultText(),
+        ])
+            ->unmountAction();
+        $component->callAction($action, data: $this->settings())->assertHasNoActionErrors();
+        $component->callAction($profileAction, data: [
+            ...$this->settings(), 'title_km' => 'សារសម្រាប់ប្រវត្តិរូប',
         ])->assertHasNoActionErrors();
-        $component->mountAction('submission_next_steps')
-            ->set('mountedActions.0.data.custom_form_id', $form->id)
+        $component->mountAction($action)
             ->assertActionDataSet([
-                'title_km' => $this->settings()['title_km'], 'is_active' => true,
-                'heading_en' => $this->settings()['heading_en'], 'heading_km' => $this->settings()['heading_km'],
-                'continue_label_en' => $this->settings()['continue_label_en'], 'continue_label_km' => $this->settings()['continue_label_km'],
+                'custom_form_id' => $form->id, ...$this->settings(),
             ]);
 
         $this->assertSame($this->settings()['title_km'], $form->fresh()->submission_next_steps['title_km']);
@@ -85,8 +93,9 @@ class SubmissionNextStepsTest extends TestCase
         $this->assertSame($this->settings()['continue_label_en'], $form->fresh()->submission_next_steps['continue_label_en']);
         $this->assertSame('សារសម្រាប់ប្រវត្តិរូប', $profile->fresh()->submission_next_steps['title_km']);
         $this->assertSame($before, $schedule->fresh()->getAttributes());
+        $this->assertSame($profileBefore, $profileSchedule->fresh()->getAttributes());
         $this->assertSame($profileAvailability, ClosingDateWorkflow::checkByCustomFormId($profile->id));
-        $this->assertDatabaseCount('closing_dates', 1);
+        $this->assertDatabaseCount('closing_dates', 2);
         $this->assertDatabaseCount('candidate_submit_popup_settings', 0);
     }
 
@@ -97,9 +106,89 @@ class SubmissionNextStepsTest extends TestCase
         $viewer->givePermissionTo(Permission::findOrCreate('ViewAny:ClosingDate', 'web'));
         $this->actingAs($viewer);
 
-        Livewire::test(ListClosingDates::class)->assertActionHidden('submission_next_steps')
-            ->call('mountAction', 'submission_next_steps')->assertActionNotMounted();
+        $schedule = ClosingDate::query()->create([
+            'name' => 'Read-only intake', 'type' => ClosingDate::customFormTypeKey($form->id), 'status' => 'open',
+        ]);
+        $action = TestAction::make('submission_next_steps')->table($schedule);
+        Livewire::test(ListClosingDates::class)->assertActionHidden($action)
+            ->mountAction($action)->assertActionNotMounted();
         $this->assertNull($form->fresh()->submission_next_steps);
+    }
+
+    public function test_row_modal_has_editable_defaults_and_cleared_fields_save_the_defaults(): void
+    {
+        $form = $this->form();
+        $schedule = ClosingDate::query()->create([
+            'name' => 'Default messages intake', 'type' => ClosingDate::customFormTypeKey($form->id), 'status' => 'open',
+        ]);
+        $admin = $this->user('admin');
+        $admin->assignRole(Role::findOrCreate('admin', 'web'));
+        $this->actingAs($admin);
+        app()->setLocale('km');
+
+        $action = TestAction::make('submission_next_steps')->table($schedule);
+        $component = Livewire::test(ListClosingDates::class)->mountAction($action)
+            ->assertActionDataSet([
+                'custom_form_id' => $form->id, 'is_active' => true, ...SubmissionNextSteps::defaultText(),
+            ]);
+        $this->assertNull($form->fresh()->submission_next_steps);
+        $component->unmountAction()->callAction($action, data: [
+            ...array_fill_keys(array_keys(SubmissionNextSteps::defaultText()), ' '),
+            'heading_en' => 'My custom heading',
+        ])->assertHasNoActionErrors();
+
+        $expected = [...SubmissionNextSteps::defaultText(), 'is_active' => true, 'heading_en' => 'My custom heading'];
+        $this->assertEquals($expected, $form->fresh()->submission_next_steps);
+        $component->mountAction($action)->assertActionDataSet(['custom_form_id' => $form->id, ...$expected]);
+
+        $this->actingAs($this->candidate);
+        $entry = $this->entry($form->fresh());
+        foreach (['en', 'km'] as $locale) {
+            app()->setLocale($locale);
+            Livewire::test(NextStepsPage::class, ['record' => $entry->id])->assertSuccessful()
+                ->assertSee($expected['heading_'.$locale])->assertSee($expected['title_'.$locale])
+                ->assertSee($expected['message_'.$locale])->assertSee($expected['continue_label_'.$locale]);
+        }
+    }
+
+    public function test_enabled_pages_with_missing_or_blank_text_render_the_defaults(): void
+    {
+        $form = $this->form();
+        $form->update(['submission_next_steps' => ['is_active' => true, 'title_en' => ' ', 'message_km' => null]]);
+        $entry = $this->entry($form);
+
+        foreach (['en', 'km'] as $locale) {
+            app()->setLocale($locale);
+            $defaults = SubmissionNextSteps::defaultText();
+            Livewire::test(NextStepsPage::class, ['record' => $entry->id])->assertSuccessful()
+                ->assertSee($defaults['heading_'.$locale])->assertSee($defaults['title_'.$locale])
+                ->assertSee($defaults['message_'.$locale])->assertSee($defaults['continue_label_'.$locale]);
+        }
+    }
+
+    public function test_row_action_stays_bound_to_its_form_and_repeated_schedules_share_the_same_settings(): void
+    {
+        $form = $this->form();
+        $otherForm = CustomForm::query()->create(['name' => 'Another form', 'slug' => 'another-next-steps', 'is_active' => true]);
+        $schedule = ClosingDate::query()->create([
+            'name' => 'Legacy intake', 'type' => 'custom_form_'.$form->id, 'status' => 'open',
+        ]);
+        $repeat = ClosingDate::query()->create([
+            'name' => 'Repeated intake', 'type' => ClosingDate::customFormTypeKey($form->id), 'status' => 'open',
+        ]);
+        $admin = $this->user('admin');
+        $admin->assignRole(Role::findOrCreate('admin', 'web'));
+        $this->actingAs($admin);
+
+        $component = Livewire::test(ListClosingDates::class)
+            ->callAction(TestAction::make('submission_next_steps')->table($schedule), data: [
+                'custom_form_id' => $otherForm->id, ...$this->settings(),
+            ])->assertHasNoActionErrors();
+
+        $this->assertSame($this->settings()['title_en'], $form->fresh()->submission_next_steps['title_en']);
+        $this->assertNull($otherForm->fresh()->submission_next_steps);
+        $component->mountAction(TestAction::make('submission_next_steps')->table($repeat))
+            ->assertActionDataSet(['custom_form_id' => $form->id, ...$this->settings()]);
     }
 
     public function test_closing_date_table_shows_the_next_page_configuration_for_its_linked_form(): void
@@ -130,9 +219,17 @@ class SubmissionNextStepsTest extends TestCase
         $component = Livewire::test(ListClosingDates::class)->assertSuccessful()
             ->assertSee('Next Steps Page')->assertDontSee('Review your details');
         foreach ($rows as $state => $row) {
-            $component->assertTableColumnStateSet('submission_next_steps_status', $state === 'enabled' ? 'enabled' : 'not_open', $row);
+            $component->assertTableColumnStateSet('submission_next_steps_status', in_array($state, ['enabled', 'blank_content'], true) ? 'enabled' : 'not_open', $row);
+            if ($state === 'disabled') {
+                $component->mountAction(TestAction::make('submission_next_steps')->table($row))
+                    ->assertActionDataSet(['is_active' => false])->unmountAction();
+            }
+            if ($state === 'inactive_form') {
+                $component->assertActionHidden(TestAction::make('submission_next_steps')->table($row));
+            }
         }
         $component->assertTableColumnStateSet('submission_next_steps_status', 'not_open', $unknown);
+        $component->assertActionHidden(TestAction::make('submission_next_steps')->table($unknown));
     }
 
     public static function formTypes(): array

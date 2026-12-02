@@ -25,6 +25,7 @@ use App\Support\FormEntryData;
 use App\Support\LocalizedDate;
 use App\Support\LocalizedNumber;
 use App\Support\MenuRecordVisibility;
+use App\Support\StaffApplicationDataEditor;
 use App\Support\TableFilterOptions;
 use App\Support\WorkflowNotificationStageSummary;
 use App\Models\GeoLocation;
@@ -1252,7 +1253,7 @@ class CustomFormEntriesTable
                 ]))
                 ->visible(function ($record): bool {
                     if (self::currentPanelIsAdmin()) {
-                        return false;
+                        return StaffApplicationDataEditor::canEdit($record);
                     }
 
                     return in_array(self::entryStatus($record), ['draft', 'rejected'], true);

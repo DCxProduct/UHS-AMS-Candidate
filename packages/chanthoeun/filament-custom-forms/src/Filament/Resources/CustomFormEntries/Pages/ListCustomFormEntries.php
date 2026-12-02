@@ -2,9 +2,13 @@
 
 namespace Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\Pages;
 
+use App\Filament\Student\Pages\FormNotOpen;
 use App\Models\ClosingDate;
 use App\Support\AuditLogger;
+use App\Support\CandidateFormEntryLimit;
+use App\Support\ClosingDateWorkflow;
 use App\Support\FilamentActionPermissions;
+use App\Support\MenuRecordVisibility;
 use App\Support\PermanentMenuRecordDeletion;
 use Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\CustomFormEntryResource;
 use Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\Tables\CustomFormEntriesTable;
@@ -47,6 +51,12 @@ class ListCustomFormEntries extends ListRecords
             return;
         }
 
+        if ($this->currentUserUsesCandidateFlow() && ClosingDateWorkflow::shouldShowNotOpenNotice($customForm->id)) {
+            $this->redirect(FormNotOpen::getUrl(['form' => $customForm->id]));
+
+            return;
+        }
+
         /*
         |--------------------------------------------------------------------------
         | Closed Form
@@ -62,13 +72,7 @@ class ListCustomFormEntries extends ListRecords
             return;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Not Open Form
-        |--------------------------------------------------------------------------
-        | Keep the old workflow: block direct access.
-        |--------------------------------------------------------------------------
-        */
+        // Forms with no opening schedule keep their existing access restriction.
         if (
             $customForm->slug !== 'profile'
             && ! ClosingDate::isCustomFormOpen($customForm->id)
@@ -134,7 +138,7 @@ class ListCustomFormEntries extends ListRecords
 
         $userId = auth()->id();
 
-        return CustomFormEntry::query()
+        return MenuRecordVisibility::visible(CustomFormEntry::query(), CustomFormEntryResource::HIDDEN_FLAG)
             ->where('custom_form_id', $this->activeFormId)
             ->where(function ($query) use ($userId): void {
                 if (Schema::hasColumn('custom_form_entries', 'created_by')) {
@@ -570,11 +574,7 @@ class ListCustomFormEntries extends ListRecords
             return false;
         }
 
-        if ((string) $customForm->slug === 'profile') {
-            return $this->studentHasAnyCurrentFormEntry();
-        }
-
-        return false;
+        return CandidateFormEntryLimit::existing($this->activeFormId) !== null;
     }
 
     protected function isDraftEntry(CustomFormEntry $entry): bool

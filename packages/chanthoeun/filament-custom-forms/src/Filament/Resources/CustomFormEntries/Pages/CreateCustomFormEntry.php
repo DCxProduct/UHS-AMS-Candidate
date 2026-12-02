@@ -2,8 +2,13 @@
 
 namespace Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\Pages;
 
+use App\Filament\Actions\PreviewCandidateFormAction;
+use App\Filament\Student\Pages\FormNotOpen;
 use App\Models\CandidateSubmitPopupSetting;
 use App\Support\ClosingDateWorkflow;
+use App\Support\CandidateFormEntryLimit;
+use App\Support\CandidateFormPdfPreview;
+use App\Support\MenuRecordVisibility;
 use App\Support\ProfileFormData;
 use App\Support\SubmissionNextSteps;
 use App\Support\WorkflowActionFeedback;
@@ -18,6 +23,7 @@ use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Wizard;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -59,9 +65,30 @@ class CreateCustomFormEntry extends CreateRecord
 
     public function mount(): void
     {
+        $formId = CustomFormEntryResource::normalizeFormId(CustomFormEntryResource::requestedFormId());
+        $user = auth()->user();
+
+        if ($user?->registration_type === 'student'
+            && ! (method_exists($user, 'hasEffectiveStaffRole') && $user->hasEffectiveStaffRole())
+            && $formId && ClosingDateWorkflow::shouldShowNotOpenNotice($formId)) {
+            $form = CustomForm::query()->findOrFail($formId);
+            abort_unless(CustomFormEntryResource::canCurrentUserAccessForm($form), 403);
+            $this->redirect(FormNotOpen::getUrl(['form' => $formId]));
+
+            return;
+        }
+
         parent::mount();
 
         $this->loadExistingDraft();
+
+        if (! $this->draftEntryId && CandidateFormEntryLimit::existing($formId)) {
+            $this->redirect(CustomFormEntryResource::getUrl('index', [
+                'tableFilters' => ['custom_form_id' => ['value' => $formId]],
+            ]));
+
+            return;
+        }
 
         if (! $this->draftEntryId) {
             $this->fillCurrentFormFromProfile();
@@ -80,6 +107,11 @@ class CreateCustomFormEntry extends CreateRecord
     protected function getHeaderActions(): array
     {
         return [
+            PreviewCandidateFormAction::make(
+                fn () => CustomForm::query()->find($this->form_id ?? data_get($this->data, 'custom_form_id')),
+                fn (): array => data_get(CandidateFormPdfPreview::formState($this->form), 'data', []) ?? [],
+                fn () => $this->draftEntryId ? CustomFormEntry::query()->findOrFail($this->draftEntryId) : null,
+            ),
             Action::make('save_draft')
                 ->label(__('student_profile.save_as_draft'))
                 ->color('info')
@@ -106,8 +138,12 @@ class CreateCustomFormEntry extends CreateRecord
                     if ($this->draftEntryId) {
                         $record = $this->saveExistingDraft($data);
                     } else {
-                        $record = CustomFormEntry::query()->create($data);
-                        $record->forceFill($data)->save();
+                        $record = CandidateFormEntryLimit::create($data['custom_form_id'], function () use ($data): CustomFormEntry {
+                            $record = CustomFormEntry::query()->create($data);
+                            $record->forceFill($data)->save();
+
+                            return $record;
+                        });
                         $this->draftEntryId = $record->id;
                     }
 
@@ -216,6 +252,11 @@ class CreateCustomFormEntry extends CreateRecord
                 ->url($this->getBackUrl())
                 ->hidden(fn () => $this->hasWizardOnFirstStep() || ($this->form_id && CustomForm::find($this->form_id)?->slug === 'profile')),
         ];
+    }
+
+    protected function handleRecordCreation(array $data): Model
+    {
+        return CandidateFormEntryLimit::create($data['custom_form_id'], fn (): Model => parent::handleRecordCreation($data));
     }
 
     protected function mutateFormDataBeforeCreate(array $data): array
@@ -358,7 +399,8 @@ class CreateCustomFormEntry extends CreateRecord
     {
         $formId = $this->form_id ?? request()->query('form_id');
         $userId = auth()->id();
-        $query = CustomFormEntry::query()->where('custom_form_id', $formId);
+        $query = MenuRecordVisibility::visible(CustomFormEntry::query(), CustomFormEntryResource::HIDDEN_FLAG)
+            ->where('custom_form_id', $formId);
         $ownerColumns = array_values(array_filter(['created_by', 'user_id', 'created_by_id'], fn (string $column): bool => Schema::hasColumn('custom_form_entries', $column)));
 
         if (! $userId || ! $formId || $ownerColumns === []) {

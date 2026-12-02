@@ -2,10 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Actions\PreviewCandidateFormAction;
 use App\Filament\Concerns\StudentOnly;
 use App\Models\CandidateSubmitPopupSetting;
 use App\Support\AuditLogger;
 use App\Support\CandidateApplicationContext;
+use App\Support\CandidateFormEntryLimit;
+use App\Support\CandidateFormPdfPreview;
 use App\Support\ClosingDateWorkflow;
 use App\Support\NotificationLanguage;
 use App\Support\ProfileFormData;
@@ -76,6 +79,12 @@ class StudentDynamicFormPage extends Page implements HasForms
 
         $workflow = ClosingDateWorkflow::checkByCustomFormId((int) $this->customForm->id);
 
+        if (ClosingDateWorkflow::shouldShowNotOpenNotice($this->customForm->id)) {
+            $this->redirect(\App\Filament\Student\Pages\FormNotOpen::getUrl(['form' => $this->customForm->id]));
+
+            return;
+        }
+
         if ($workflow['show_contact'] ?? false) {
             $this->redirect('/contact-us?form_id='.$this->customForm->id, navigate: false);
 
@@ -84,6 +93,12 @@ class StudentDynamicFormPage extends Page implements HasForms
 
         if (! ($workflow['can_open_form'] ?? $workflow['can_submit'] ?? true)) {
             abort(403, $workflow['message'] ?? __('app.form_not_open_message'));
+        }
+
+        if (CandidateFormEntryLimit::existing($this->customForm->getKey())) {
+            $this->redirect($this->listUrl());
+
+            return;
         }
 
         $this->sections = $this->loadSections();
@@ -115,6 +130,14 @@ class StudentDynamicFormPage extends Page implements HasForms
             )
             ->statePath('data')
             ->columns(12);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [PreviewCandidateFormAction::make(
+            fn () => $this->customForm ?? null,
+            fn (): array => CandidateFormPdfPreview::formState($this->form),
+        )];
     }
 
     public function setSection(int $index): void
@@ -324,7 +347,7 @@ class StudentDynamicFormPage extends Page implements HasForms
             ->filter(fn ($value, string $key): bool => in_array($key, $columns, true))
             ->all();
 
-        $entryId = DB::table('custom_form_entries')->insertGetId($payload);
+        $entryId = CandidateFormEntryLimit::create($this->customForm->getKey(), fn () => DB::table('custom_form_entries')->insertGetId($payload));
 
         if ($entryId) {
             $entry = CustomFormEntry::query()->find($entryId);

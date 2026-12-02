@@ -126,6 +126,7 @@ class AppPanelProvider extends PanelProvider
             ->pages([
                 AppDashboard::class,
                 ContactUs::class,
+                \App\Filament\Student\Pages\FormNotOpen::class,
                 MyProfile::class,
                 SubmissionNextSteps::class,
                 SyncPage::class,
@@ -332,7 +333,8 @@ class AppPanelProvider extends PanelProvider
                         ->visible(fn (): bool => auth()->check()
                             && $this->currentUserCanUseDynamicForms()
                             && $this->currentUserCanAccessDynamicForm($formId)
-                            && ClosingDateWorkflow::canOpenCustomFormId($formId)
+                            && (ClosingDateWorkflow::canOpenCustomFormId($formId)
+                                || \App\Support\NotOpenNotice::shouldShowInNavigation($formId))
                             && $this->canShowDynamicForm($slug))
                         ->isActiveWhen(
                             fn (): bool => (
@@ -342,6 +344,9 @@ class AppPanelProvider extends PanelProvider
                                 || (
                                     request()->is('contact-us*')
                                     && (int) request()->query('form_id') === $formId
+                                ) || (
+                                    request()->is('form-not-open/*')
+                                    && (int) request()->route('form') === $formId
                                 )
                         );
                 })

@@ -8,6 +8,7 @@ use App\Support\LocalizedDate;
 use Chanthoeun\FilamentCustomForms\Models\CustomForm;
 use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
 use Chanthoeun\FilamentDocumentBuilder\Models\DocumentTemplate;
+use Chanthoeun\FilamentDocumentBuilder\Support\PdfPreviewImages;
 use Chanthoeun\FilamentDocumentBuilder\Support\PdfTableLayout;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -720,6 +721,10 @@ class DocumentRenderer
 
     protected function localImagePathFromValue(string $value): ?string
     {
+        if (preg_match('~^data:image/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+/=]+$~D', $value)) {
+            return $value;
+        }
+
         $path = trim($value);
 
         if ($path === '' || ! preg_match('/\.(jpe?g|png|webp|gif)$/i', $path)) {
@@ -1183,6 +1188,8 @@ class DocumentRenderer
         $orientation = data_get($settings, 'orientation', 'portrait');
 
         $pdfConfig = [
+            'curlTimeout' => 2,
+            'curlExecutionTimeout' => 5,
             'format' => $format,
             'orientation' => $orientation === 'landscape' ? 'L' : 'P',
             'autoScriptToLang' => true,
@@ -1260,9 +1267,21 @@ class DocumentRenderer
 
     public function render(DocumentTemplate $template, array|object $data = [])
     {
-        $htmlContent = $this->processHtmlContent($template, $data);
+        $htmlContent = PdfPreviewImages::prepare($this->processHtmlContent($template, $data));
 
         return $this->generatePdfFromHtml($template, $htmlContent);
+    }
+
+    public function renderPreview(DocumentTemplate $template, array|object $data = [])
+    {
+        $htmlContent = PdfPreviewImages::prepare($this->processHtmlContent($template, $data));
+        $preview = clone $template;
+        $preview->page_settings = array_merge($template->page_settings ?? [], [
+            'curlTimeout' => 2,
+            'curlExecutionTimeout' => 5,
+        ]);
+
+        return $this->generatePdfFromHtml($preview, $htmlContent);
     }
 
     public function renderMultiple(DocumentTemplate $template, iterable $records)
@@ -1301,7 +1320,7 @@ class DocumentRenderer
 
         $htmlContents = [];
         foreach ($eloquentCollection as $record) {
-            $htmlContents[] = $this->processHtmlContent($template, $record);
+            $htmlContents[] = PdfPreviewImages::prepare($this->processHtmlContent($template, $record));
         }
 
         // Join multiple records with a pagebreak

@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Filament\Admin\Resources\ClosingDates\Pages\ListClosingDates;
+use App\Models\ClosingDate;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\SubmissionNextSteps;
 use Chanthoeun\FilamentCustomForms\Models\CustomForm;
 use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -120,9 +122,12 @@ class SubmissionNextStepsSnapshotTest extends TestCase
         $admin->assignRole(Role::findOrCreate('admin', 'web'));
         $this->actingAs($admin);
 
-        Livewire::test(ListClosingDates::class)->callAction('submission_next_steps', data: [
-            'custom_form_id' => $form->id, ...$this->settings('Changed in dialog'),
-        ])->assertHasNoActionErrors();
+        $schedule = ClosingDate::query()->create([
+            'name' => 'Snapshot intake', 'type' => ClosingDate::customFormTypeKey($form->id), 'status' => 'open',
+        ]);
+        Livewire::test(ListClosingDates::class)
+            ->callAction(TestAction::make('submission_next_steps')->table($schedule), data: $this->settings('Changed in dialog'))
+            ->assertHasNoActionErrors();
 
         $this->assertSame('Old heading', SubmissionNextSteps::contentForEntry($completed->fresh())['heading']);
         $this->assertSame($this->settings('Old'), $completed->fresh()->submission_next_steps_snapshot['settings']);

@@ -40,6 +40,7 @@ class CustomForm extends Model
         'statistics_menu',
         'display_order',
         'submission_next_steps',
+        'not_open_notice',
     ];
 
     protected $casts = [
@@ -49,6 +50,7 @@ class CustomForm extends Model
         'requires_payment' => 'boolean',
         'display_order' => 'integer',
         'submission_next_steps' => 'array',
+        'not_open_notice' => 'array',
     ];
 
     protected static function booted(): void
