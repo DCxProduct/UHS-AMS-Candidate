@@ -12,6 +12,7 @@ use App\Models\WorkflowNotification;
 use App\Support\CandidateApplicationLevels;
 use App\Support\UserTypeOptions;
 use App\Support\WorkflowStageProgression;
+use Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\CustomFormEntryResource;
 use Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\Pages\CreateCustomFormEntry;
 use Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\Pages\ListCustomFormEntries;
 use Chanthoeun\FilamentCustomForms\Models\CustomForm;
@@ -57,12 +58,13 @@ class CandidateApplicationDraftIsolationTest extends TestCase
         $this->entry($this->profile, status: 'pending', note: 'Shared profile');
     }
 
-    public function test_automatic_draft_loading_and_saving_keep_two_selections_on_the_same_form_separate(): void
+    public function test_existing_drafts_for_two_selections_on_the_same_form_remain_separate(): void
     {
         $form = $this->form('shared-application');
         $bachelor = $this->entry($form, selection: 'bachelor', note: 'Bachelor draft');
+        $associate = $this->entry($form, selection: 'associate', note: 'Associate draft');
         $bachelorBefore = $bachelor->fresh()->getRawOriginal();
-        $this->page($form, 'associate')->assertSet('draftEntryId', null)
+        $this->page($form, 'associate')->assertSet('draftEntryId', $associate->id)
             ->set('data.data.application_note', 'Associate draft')->callAction('save_draft')->assertHasNoFormErrors();
         $associate = CustomFormEntry::query()->where('custom_form_id', $form->id)->where('data->form_selection', 'associate')->sole();
         $this->assertNotSame($bachelor->id, $associate->id);
@@ -93,8 +95,11 @@ class CandidateApplicationDraftIsolationTest extends TestCase
         $invalid[] = $staleStatus;
         foreach ($invalid as $entry) {
             $before = $entry->fresh()->getRawOriginal();
-            $component = $this->page($form, 'bachelor', $entry->getKey())->assertSet('draftEntryId', null);
-            $this->assertNotSame(data_get($entry->data, 'application_note'), $component->get('data.data.application_note'));
+            $parameters = ['form_id' => (string) $form->id, 'form_selection' => 'bachelor', 'draft_id' => (string) $entry->getKey()];
+            Livewire::withQueryParams($parameters)->test(CreateCustomFormEntry::class, $parameters)
+                ->assertRedirect(CustomFormEntryResource::getUrl('index', [
+                    'tableFilters' => ['custom_form_id' => ['value' => $form->id]],
+                ]));
             $this->assertSame($before, $entry->fresh()->getRawOriginal());
         }
         $valid = $this->entry($form, selection: 'bachelor');

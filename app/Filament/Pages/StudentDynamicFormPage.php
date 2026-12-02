@@ -7,6 +7,7 @@ use App\Filament\Concerns\StudentOnly;
 use App\Models\CandidateSubmitPopupSetting;
 use App\Support\AuditLogger;
 use App\Support\CandidateApplicationContext;
+use App\Support\CandidateFormEntryLimit;
 use App\Support\CandidateFormPdfPreview;
 use App\Support\ClosingDateWorkflow;
 use App\Support\NotificationLanguage;
@@ -92,6 +93,12 @@ class StudentDynamicFormPage extends Page implements HasForms
 
         if (! ($workflow['can_open_form'] ?? $workflow['can_submit'] ?? true)) {
             abort(403, $workflow['message'] ?? __('app.form_not_open_message'));
+        }
+
+        if (CandidateFormEntryLimit::existing($this->customForm->getKey())) {
+            $this->redirect($this->listUrl());
+
+            return;
         }
 
         $this->sections = $this->loadSections();
@@ -340,7 +347,7 @@ class StudentDynamicFormPage extends Page implements HasForms
             ->filter(fn ($value, string $key): bool => in_array($key, $columns, true))
             ->all();
 
-        $entryId = DB::table('custom_form_entries')->insertGetId($payload);
+        $entryId = CandidateFormEntryLimit::create($this->customForm->getKey(), fn () => DB::table('custom_form_entries')->insertGetId($payload));
 
         if ($entryId) {
             $entry = CustomFormEntry::query()->find($entryId);
