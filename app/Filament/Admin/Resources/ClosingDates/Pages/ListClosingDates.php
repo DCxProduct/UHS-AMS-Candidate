@@ -23,9 +23,9 @@ class ListClosingDates extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            $this->notOpenNoticeAction(),
             CreateAction::make()
                 ->label(__('closing_dates.create')),
-            $this->notOpenNoticeAction(),
             Action::make('clear_data')
                 ->label(__('app.clear_data'))
                 ->color('danger')
