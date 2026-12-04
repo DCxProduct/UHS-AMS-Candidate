@@ -153,7 +153,7 @@ class EmailTemplateForm
             'content_style' => '@import url("'.asset('fonts/khmer-os-siemreap.css').'"); '
                 .'html { background: #f4f4f5; padding: 20px 0; } '
                 .'body { max-width: 600px; margin: 0 auto !important; padding: 32px !important; background: #fff; '
-                .'border: 1px solid #e4e4e7; border-radius: 10px; font-family: "Khmer OS Siemreap", Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #18181b; }',
+                .'border: 1px solid #e4e4e7; border-radius: 10px; font-family: Arial, "Khmer OS Siemreap", sans-serif; font-size: 15px; line-height: 1.6; color: #18181b; }',
             'plugins' => 'custom_shapes autoresize directionality advlist autolink link image lists charmap searchreplace visualblocks code fullscreen table emoticons help',
             'toolbar' => 'undo redo removeformat | fontfamily fontsize styles | bold italic underline | forecolor backcolor | alignleft aligncenter alignright alignjustify | numlist bullist outdent indent | table hr | image link emoticons insert_variable | code fullscreen help',
         ];

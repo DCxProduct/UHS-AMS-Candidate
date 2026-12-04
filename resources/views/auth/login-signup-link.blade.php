@@ -92,7 +92,7 @@
         text-decoration: none;
         transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-        font-family: 'Khmer OS Siemreap', 'Kantumruy Pro', 'Inter', sans-serif !important;
+        font-family: 'UHS Original Latin', 'Khmer OS Siemreap', 'Inter', 'Inter Variable', 'Kantumruy Pro', sans-serif !important;
     }
 
     .uhs-lang-btn:hover {
@@ -145,7 +145,7 @@
         color: #2563eb;
         text-decoration: none;
         transition: all 0.2s;
-        font-family: 'Khmer OS Siemreap', 'Kantumruy Pro', 'Inter', sans-serif !important;
+        font-family: 'UHS Original Latin', 'Khmer OS Siemreap', 'Inter', 'Inter Variable', 'Kantumruy Pro', sans-serif !important;
     }
 
     .uhs-forgot-link:hover {
@@ -164,7 +164,7 @@
 
     /* Custom label font styles */
     .uhs-custom-label-row label {
-        font-family: 'Khmer OS Siemreap', 'Kantumruy Pro', 'Inter', sans-serif !important;
+        font-family: 'UHS Original Latin', 'Khmer OS Siemreap', 'Inter', 'Inter Variable', 'Kantumruy Pro', sans-serif !important;
     }
 
     /* Fix empty space above login button caused by remember me styling */

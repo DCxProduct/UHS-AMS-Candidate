@@ -268,7 +268,7 @@ class DocumentTemplateForm
 
                                 $contentStyle = '@import url("'.asset('fonts/khmer-os-siemreap.css').'"); '.
                                     'html { background: #f3f4f6; padding: 20px 0; } '.
-                                    'body { font-family: "Khmer OS Siemreap", Calibri, Arial, sans-serif; background: #fff; '.
+                                    'body { font-family: Calibri, "Khmer OS Siemreap", Arial, sans-serif; background: #fff; '.
                                     'width: '.$width.'mm; min-height: '.$minHeight.'mm; '.
                                     'padding: '.$marginTop.'mm '.$marginRight.'mm '.$marginBottom.'mm '.$marginLeft.'mm !important; '.
                                     'margin: 0 auto !important; box-shadow: 0 0 10px rgba(0,0,0,0.1); box-sizing: border-box; } '.

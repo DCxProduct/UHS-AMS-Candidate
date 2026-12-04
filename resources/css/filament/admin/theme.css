@@ -17,40 +17,40 @@
 
 /* =====================================================
    GLOBAL LANGUAGE FONT SETUP
-   English = Khmer OS Siemreap with Inter fallback
+   English = Inter
    Khmer   = Khmer OS Siemreap
 ===================================================== */
 
 :root {
-    --font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
-    --font-sans: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-family: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, sans-serif !important;
+    --font-sans: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 html[lang='en'],
 html[lang='en'] body {
-    --font-sans: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    --font-sans: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     letter-spacing: 0 !important;
 }
 
 html[lang='km'],
 html[lang='km'] body {
-    --font-sans: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    --font-sans: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     letter-spacing: 0 !important;
 }
 
-/* Khmer text anywhere should use Khmer OS Siemreap */
+/* Khmer glyphs use Khmer OS Siemreap while Latin text keeps Inter */
 [lang='km'],
 :lang(km) {
-    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, sans-serif !important;
     letter-spacing: 0 !important;
 }
 
-/* English text uses the global font with an Inter fallback */
+/* English text uses Inter; Khmer glyphs fall back to Khmer OS Siemreap */
 [lang='en'],
 :lang(en) {
-    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, sans-serif !important;
 }
 
 /* =====================================================
@@ -238,7 +238,7 @@ html[lang='km'] .uhs-brand-logo-text {
 .fi-sidebar-header .uhs-brand-logo-kh,
 .fi-topbar .uhs-brand-logo-kh,
 .uhs-brand-logo-kh {
-    font-family: 'Khmer OS Siemreap', 'Inter', sans-serif !important;
+    font-family: 'Battambang', 'Kh Muol', 'Moul', sans-serif !important;
     font-size: 14px !important;
     font-weight: 700 !important;
     line-height: 1.35 !important;
@@ -246,7 +246,7 @@ html[lang='km'] .uhs-brand-logo-text {
 }
 
 .uhs-brand-logo-en {
-    font-family: 'Khmer OS Siemreap', 'Inter', sans-serif !important;
+    font-family: 'Inter', 'Times New Roman', Times, serif !important;
     font-size: 16px !important;
     font-weight: 700 !important;
     line-height: 1.2 !important;
