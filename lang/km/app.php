@@ -336,6 +336,7 @@ return [
             'gender' => 'ភេទ',
             'phone_number' => 'លេខទូរស័ព្ទ',
             'academic_year' => 'ឆ្នាំសិក្សា',
+            'application_received_at' => 'ថ្ងៃខែទទួលពាក្យ',
         ],
         'options' => [
             'gender' => [

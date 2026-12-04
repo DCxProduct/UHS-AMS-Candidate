@@ -372,6 +372,7 @@ class CustomFormEntriesTable
                 'academic_year',
                 'registration_status',
                 'candidate_status',
+                'application_received_at',
             ];
 
             foreach ($fields as $field) {
@@ -557,6 +558,14 @@ class CustomFormEntriesTable
             ->color('gray')
             ->toggleable(isToggledHiddenByDefault: false);
 
+        $columns[] = TextColumn::make('application_received_at')
+            ->label(__('app.custom_form_entry_ui.labels.application_received_at'))
+            ->getStateUsing(fn ($record): ?string => self::applicationReceivedAt($record))
+            ->formatStateUsing(fn ($state): string => LocalizedDate::workflowDateTime($state))
+            ->placeholder('-')
+            ->color('gray')
+            ->toggleable(isToggledHiddenByDefault: false);
+
         if ($hasFileUploadFields) {
             $columns[] = TextColumn::make('uploaded_files')
                 ->label(__('candidate_entrance_statistics.uploaded_files'))
@@ -659,6 +668,28 @@ class CustomFormEntriesTable
                 CaseInsensitiveSearch::applyCast($values, "data->{$key}", str_replace('-', '_', $search), or: true);
             }
         });
+    }
+
+    protected static function applicationReceivedAt($record): ?string
+    {
+        $receivedAt = data_get($record->data, 'application_received_at');
+        if (filled($receivedAt)) {
+            return (string) $receivedAt;
+        }
+
+        // Use the saved checkpoint from the application's frozen workflow order.
+        if (! WorkflowStageProgression::enabled($record)) {
+            return null;
+        }
+
+        $stages = collect(WorkflowNotification::forEntry($record)?->stages ?? [])
+            ->map(fn (mixed $stage): array => is_array($stage) ? ($stage['data'] ?? $stage) : [])
+            ->filter(fn (array $stage): bool => WorkflowStageType::tryFrom((string) ($stage['stage_type'] ?? '')) !== null)
+            ->values();
+        $index = $stages->search(fn (array $stage): bool => $stage['stage_type'] === WorkflowStageType::Verification->value);
+        $receivedAt = $index === false ? null : data_get($record->data, 'workflow_progress.completed_at.'.$index);
+
+        return filled($receivedAt) ? (string) $receivedAt : null;
     }
 
     protected static function reviewStatusColumn(): TextColumn

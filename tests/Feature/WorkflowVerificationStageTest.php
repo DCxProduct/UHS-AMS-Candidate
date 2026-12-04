@@ -70,6 +70,30 @@ class WorkflowVerificationStageTest extends TestCase
         ]);
     }
 
+    public function test_received_date_column_uses_the_frozen_receipt_checkpoint_without_rewriting_the_application(): void
+    {
+        [$form, $workflow] = $this->workflow();
+        $entry = $this->entry($form);
+        $this->review($entry);
+        Livewire::test(ListCustomFormEntries::class)
+            ->assertTableColumnStateSet('application_received_at', null, $entry)
+            ->callTableAction('verify', $entry)
+            ->assertHasNoTableActionErrors();
+        $entry->refresh();
+        $receivedAt = WorkflowStageProgression::completedAt($entry, 1);
+        $this->assertNotNull($receivedAt);
+        $this->assertArrayNotHasKey('application_received_at', $entry->data);
+
+        $stages = $workflow->stages;
+        [$stages[0], $stages[1]] = [$stages[1], $stages[0]];
+        $workflow->update(['stages' => $stages]);
+        $before = $this->row($entry);
+        Livewire::test(ListCustomFormEntries::class)
+            ->assertTableColumnStateSet('application_received_at', $receivedAt, $entry)
+            ->assertTableColumnFormattedStateSet('application_received_at', \App\Support\LocalizedDate::workflowDateTime($receivedAt), $entry);
+        $this->assertSame($before, $this->row($entry));
+    }
+
     public function test_catalog_and_workflow_forms_save_a_verification_only_definition_and_its_notification_settings(): void
     {
         $admin = $this->user('admin');
