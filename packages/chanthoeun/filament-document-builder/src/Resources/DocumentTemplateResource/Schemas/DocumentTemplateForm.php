@@ -266,9 +266,9 @@ class DocumentTemplateForm
                                 $width = $orientation === 'landscape' ? $dimensions['height'] : $dimensions['width'];
                                 $minHeight = $orientation === 'landscape' ? $dimensions['width'] : $dimensions['height'];
 
-                                $contentStyle = '@import url("https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Moul&family=Siemreap&display=swap"); '.
+                                $contentStyle = '@import url("'.asset('fonts/khmer-os-siemreap.css').'"); '.
                                     'html { background: #f3f4f6; padding: 20px 0; } '.
-                                    'body { font-family: Calibri, "Battambang", Arial, sans-serif; background: #fff; '.
+                                    'body { font-family: "Khmer OS Siemreap", Calibri, Arial, sans-serif; background: #fff; '.
                                     'width: '.$width.'mm; min-height: '.$minHeight.'mm; '.
                                     'padding: '.$marginTop.'mm '.$marginRight.'mm '.$marginBottom.'mm '.$marginLeft.'mm !important; '.
                                     'margin: 0 auto !important; box-shadow: 0 0 10px rgba(0,0,0,0.1); box-sizing: border-box; } '.
@@ -282,7 +282,7 @@ class DocumentTemplateForm
                                         'empty' => __('filament-document-builder::document-builder.labels.no_repeating_fields'),
                                     ],
                                     'menubar' => 'file edit view insert format tools table help',
-                                    'font_family_formats' => 'Arial=arial,helvetica,sans-serif; Calibri=calibri,sans-serif; Times New Roman="times new roman",times,serif; Khmer Battambang=Battambang,sans-serif; Khmer Moul Light="Khmer OS Muol Light",Moul,cursive; Khmer Siemreap=Siemreap,sans-serif;',
+                                    'font_family_formats' => 'Arial=arial,helvetica,sans-serif; Calibri=calibri,sans-serif; Times New Roman="times new roman",times,serif; Khmer OS Siemreap="Khmer OS Siemreap",sans-serif; Khmer OS Battambang="Khmer OS Battambang",sans-serif; Khmer Moul Light="Khmer OS Muol Light",Moul,cursive;',
                                     'content_style' => $contentStyle,
                                     'plugins' => 'custom_shapes accordion autoresize codesample directionality advlist autolink link image lists charmap anchor pagebreak searchreplace wordcount visualblocks visualchars code preview fullscreen insertdatetime media table emoticons help',
                                     'toolbar' => 'undo redo removeformat | fontfamily fontsize fontsizeinput font_size_formats styles | bold italic underline | rtl ltr | alignjustify alignright aligncenter alignleft | numlist bullist outdent indent accordion | forecolor backcolor | blockquote table toc hr pagebreak | image link anchor media codesample emoticons document_templates_btn insert_variable insert_repeating_table insert_qrcode insert_barcode | visualblocks print preview wordcount fullscreen help',

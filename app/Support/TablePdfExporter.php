@@ -23,11 +23,11 @@ class TablePdfExporter
             'orientation' => $options['orientation'] ?? 'L',
             'autoScriptToLang' => true,
             'autoLangToFont' => false,
-            'default_font' => 'khmerbattambang',
+            'default_font' => 'khmerossiemreap',
             'custom_font_dir' => $fontDirectory ? $fontDirectory . DIRECTORY_SEPARATOR : null,
             'custom_font_data' => [
-                'khmerbattambang' => [
-                    'R' => 'KhmerOSbattambang.ttf',
+                'khmerossiemreap' => [
+                    'R' => 'KhmerOSsiemreap.ttf',
                     'useOTL' => 0xFF,
                 ],
                 'khmermuol' => [
@@ -103,7 +103,7 @@ class TablePdfExporter
     <meta charset="UTF-8">
     <title>' . $documentTitle . '</title>
     <style>
-        body { font-family: khmerbattambang, calibri, sans-serif; font-size: 9pt; }
+        body { font-family: khmerossiemreap, calibri, sans-serif; font-size: 9pt; }
         h1 { font-size: 15pt; text-align: center; margin: 0 0 12px; }
         table { border-collapse: collapse; width: 100%; }
         th, td { border: 0.5pt solid #777; padding: 4px 5px; vertical-align: middle; }
@@ -255,18 +255,18 @@ class TablePdfExporter
     <title>' . $documentTitle . '</title>
     <style>
         @page { margin: 10mm 8mm 10mm 8mm; }
-        body { font-family: khmerbattambang, calibri, sans-serif; font-size: 8pt; color: #111827; }
+        body { font-family: khmerossiemreap, calibri, sans-serif; font-size: 8pt; color: #111827; }
         .official-header { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
         .official-header td { border: 0; padding: 0; vertical-align: top; }
         .official-side { width: 30%; text-align: center; }
         .official-center { width: 40%; text-align: center; }
-        .official-kingdom, .official-motto, .official-university { font-family: khmermuol, khmerbattambang, sans-serif; color: #111827; }
+        .official-kingdom, .official-motto, .official-university { font-family: khmermuol, khmerossiemreap, sans-serif; color: #111827; }
         .official-kingdom, .official-motto { font-size: 10pt; }
         .official-header td.official-motto-cell { padding-top: 7px; }
         .official-logo { height: 18mm; }
         .official-university { font-size: 8pt; margin-top: 2px; }
         .report-header { text-align: center; margin-bottom: 10px; }
-        .report-title { color: #003b95; font-family: khmermuol, khmerbattambang, calibri, sans-serif; font-size: 11pt; font-weight: bold; margin: 0; }
+        .report-title { color: #003b95; font-family: khmermuol, khmerossiemreap, calibri, sans-serif; font-size: 11pt; font-weight: bold; margin: 0; }
         .report-title-latin { font-family: calibri, sans-serif; }
         .report-subtitle { color: #374151; font-size: 10pt; margin: 2px 0 0; }
         .data-table { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -282,18 +282,18 @@ class TablePdfExporter
         .summary-table th { background-color: #003b95; color: #ffffff; font-weight: bold; text-align: center; }
         .summary-table td { background-color: #ffffff; font-weight: normal; text-align: center; }
         .summary-table td:first-child { text-align: left; }
-        .report-signature-block { font-family: khmerbattambang, sans-serif; margin-top: 22mm; text-align: center; }
-        .report-signature-layout { border-collapse: collapse; table-layout: fixed; width: 100%; font-family: khmerbattambang, sans-serif; }
+        .report-signature-block { font-family: khmerossiemreap, sans-serif; margin-top: 22mm; text-align: center; }
+        .report-signature-layout { border-collapse: collapse; table-layout: fixed; width: 100%; font-family: khmerossiemreap, sans-serif; }
         .report-signature-layout td { border: 0; padding: 0; }
-        .report-receiver-cell { font-family: khmermuol, khmerbattambang, sans-serif; font-size: 10pt; font-weight: bold; text-align: center; vertical-align: middle; }
+        .report-receiver-cell { font-family: khmermuol, khmerossiemreap, sans-serif; font-size: 10pt; font-weight: bold; text-align: center; vertical-align: middle; }
         .report-signature-date-cell, .report-signature-label-cell, .report-signature-name-cell { text-align: center; }
         .report-signature-date-cell { height: 5mm; vertical-align: top; }
         .report-signature-label-cell { height: 19mm; vertical-align: top; }
         .report-signature-label-cell .report-signature-label { margin-bottom: 0; }
         .report-signature-name-cell { vertical-align: top; }
         .report-signature-date { font-size: 9pt; margin-bottom: 3mm; }
-        .report-date-bold { font-family: khmermuol, khmerbattambang, sans-serif; font-weight: bold; }
-        .report-signature-label { font-family: khmermuol, khmerbattambang, sans-serif; font-size: 10pt; font-weight: bold; margin-bottom: 14mm; }
+        .report-date-bold { font-family: khmermuol, khmerossiemreap, sans-serif; font-weight: bold; }
+        .report-signature-label { font-family: khmermuol, khmerossiemreap, sans-serif; font-size: 10pt; font-weight: bold; margin-bottom: 14mm; }
         .report-signature-name { font-size: 10pt; font-weight: bold; }
     </style>
 </head>

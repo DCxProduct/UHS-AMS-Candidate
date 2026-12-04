@@ -1194,7 +1194,7 @@ class DocumentRenderer
             'orientation' => $orientation === 'landscape' ? 'L' : 'P',
             'autoScriptToLang' => true,
             'autoLangToFont' => false,
-            'default_font' => 'khmerbattambang',
+            'default_font' => 'khmerossiemreap',
             'custom_font_dir' => realpath(__DIR__.'/../../resources/fonts').'/',
             'custom_font_data' => [
                 'khmerbattambang' => [

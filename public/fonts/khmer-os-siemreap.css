@@ -1,0 +1,97 @@
+/* Each editor font family loads its actual local font. The application default is Khmer OS Siemreap. */
+@font-face {
+    font-family: 'Khmer OS Siemreap';
+    src: url('../KhmerOS_siemreap.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Khmer Siemreap';
+    src: url('../KhmerOS_siemreap.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Siemreap';
+    src: url('../KhmerOS_siemreap.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'KhmerOSsiemreap';
+    src: url('../KhmerOS_siemreap.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Khmer OS Battambang';
+    src: url('../KhmerOS_battambang.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Khmer Battambang';
+    src: url('../KhmerOS_battambang.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Battambang';
+    src: url('../KhmerOS_battambang.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'KhmerOSbattambang';
+    src: url('../KhmerOS_battambang.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Khmer OS Muol Light';
+    src: url('../KhmerOS_muollight.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Khmer Moul Light';
+    src: url('../KhmerOS_muollight.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Moul';
+    src: url('../KhmerOS_muollight.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Kh Muol';
+    src: url('../KhmerOS_muollight.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+

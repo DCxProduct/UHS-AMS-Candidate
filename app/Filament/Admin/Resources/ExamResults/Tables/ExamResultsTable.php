@@ -782,7 +782,7 @@ class ExamResultsTable
             .'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             .'<fonts count="2">'
             .'<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>'
-            .'<font><sz val="11"/><name val="Battambang"/><family val="2"/></font>'
+            .'<font><sz val="11"/><name val="Khmer OS Siemreap"/><family val="2"/></font>'
             .'</fonts>'
             .'<fills count="2">'
             .'<fill><patternFill patternType="none"/></fill>'

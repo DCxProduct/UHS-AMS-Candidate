@@ -1,6 +1,7 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import '../../../../public/fonts/khmer-os-siemreap.css';
 @source '../../../../vendor/bezhansalleh/filament-language-switch/';
 
-@import url('https://fonts.googleapis.com/css2?family=Battambang:wght@100;300;400;700;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
 @import '/vendor/filament/filament/resources/css/theme.css';
 @import '../template-action-select.css';
@@ -16,39 +17,40 @@
 
 /* =====================================================
    GLOBAL LANGUAGE FONT SETUP
-   English = Inter
-   Khmer   = Battambang
+   English = Khmer OS Siemreap with Inter fallback
+   Khmer   = Khmer OS Siemreap
 ===================================================== */
 
 :root {
-    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
+    --font-sans: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 html[lang='en'],
 html[lang='en'] body {
-    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    --font-sans: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     letter-spacing: 0 !important;
 }
 
 html[lang='km'],
 html[lang='km'] body {
-    --font-sans: 'Battambang', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-family: 'Battambang', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    --font-sans: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     letter-spacing: 0 !important;
 }
 
-/* Khmer text anywhere should use Battambang */
+/* Khmer text anywhere should use Khmer OS Siemreap */
 [lang='km'],
 :lang(km) {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
     letter-spacing: 0 !important;
 }
 
-/* English text anywhere should use Inter */
+/* English text uses the global font with an Inter fallback */
 [lang='en'],
 :lang(en) {
-    font-family: 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
 }
 
 /* =====================================================
@@ -236,7 +238,7 @@ html[lang='km'] .uhs-brand-logo-text {
 .fi-sidebar-header .uhs-brand-logo-kh,
 .fi-topbar .uhs-brand-logo-kh,
 .uhs-brand-logo-kh {
-    font-family: 'Battambang', 'Kh Muol', 'Moul', sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', sans-serif !important;
     font-size: 14px !important;
     font-weight: 700 !important;
     line-height: 1.35 !important;
@@ -244,7 +246,7 @@ html[lang='km'] .uhs-brand-logo-text {
 }
 
 .uhs-brand-logo-en {
-    font-family: 'Inter', 'Times New Roman', Times, serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', sans-serif !important;
     font-size: 16px !important;
     font-weight: 700 !important;
     line-height: 1.2 !important;

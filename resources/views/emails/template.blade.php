@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $headerTitle }}</title>
+    <style>@import url("{{ asset('fonts/khmer-os-siemreap.css') }}");</style>
 </head>
-<body style="margin: 0; padding: 24px 12px; background: #f4f4f5; font-family: Arial, 'Battambang', 'Khmer OS Battambang', sans-serif; color: #18181b;">
+<body style="margin: 0; padding: 24px 12px; background: #f4f4f5; font-family: 'Khmer OS Siemreap', Arial, sans-serif; color: #18181b;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr>
             <td align="center">

@@ -67,6 +67,12 @@
 @endphp
 
 <style>
+    @font-face {
+        font-family: 'Khmer OS Siemreap';
+        src: url('data:font/ttf;base64,{{ base64_encode(file_get_contents(public_path('KhmerOS_siemreap.ttf'))) }}') format('truetype');
+        font-weight: normal;
+        font-style: normal;
+    }
     :root {
         --uhs-shell-bg: #eef2f7;
         --uhs-shell-border: #d6dce5;
@@ -121,7 +127,7 @@
         color: var(--uhs-page-text);
         box-shadow: var(--uhs-shadow);
         padding: 22px 32px;
-        font-family: "Khmer OS Battambang", "Khmer OS", Arial, sans-serif;
+        font-family: "Khmer OS Siemreap", "Khmer OS", Arial, sans-serif;
         font-size: 11.5px;
         line-height: 1.25;
     }
@@ -275,7 +281,7 @@
         outline: none;
         font-size: 11.5px;
         padding: 0 2px;
-        font-family: "Khmer OS Battambang", "Khmer OS", Arial, sans-serif;
+        font-family: "Khmer OS Siemreap", "Khmer OS", Arial, sans-serif;
     }
 
     .uhs-input-boxes {
@@ -485,7 +491,7 @@
         padding: 0 2px;
         text-align: center;
         font-size: 11px;
-        font-family: "Khmer OS Battambang", "Khmer OS", Arial, sans-serif;
+        font-family: "Khmer OS Siemreap", "Khmer OS", Arial, sans-serif;
         vertical-align: baseline;
     }
 
@@ -698,7 +704,7 @@
     }
 
     .uhs-page2-guide {
-        font-family: "Khmer OS Battambang", "Noto Sans Khmer", sans-serif;
+        font-family: "Khmer OS Siemreap", "Noto Sans Khmer", sans-serif;
         font-size: 10px;
         line-height: 1.85;
         color: #111;

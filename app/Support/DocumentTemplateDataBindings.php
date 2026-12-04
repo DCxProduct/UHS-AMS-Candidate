@@ -199,7 +199,7 @@ final class DocumentTemplateDataBindings
         $parts = preg_split('~(<[^>]*>)~s', $content, flags: PREG_SPLIT_DELIM_CAPTURE) ?: [];
         $markup = implode('', array_filter($parts, fn (string $part): bool => str_starts_with($part, '<')));
         $fontSize = preg_match('/font-size\s*:/i', $markup) === 1 ? '' : ' font-size: 8pt;';
-        $placeholder = '<span style="font-family: Battambang, sans-serif;'.$fontSize.'">'.$placeholder.'</span>';
+        $placeholder = '<span'.($fontSize !== '' ? ' style="'.trim($fontSize).'"' : '').'>'.$placeholder.'</span>';
         $closing = strpos($markup, '</');
 
         return $closing === false ? $markup.$placeholder : substr_replace($markup, $placeholder, $closing, 0);

@@ -1,6 +1,6 @@
+@import '../../../../public/fonts/khmer-os-siemreap.css';
 @source '../../../../vendor/bezhansalleh/filament-language-switch/';
 
-@import url('https://fonts.googleapis.com/css2?family=Battambang:wght@100;300;400;700;900&display=swap');
 
 @import '/vendor/filament/filament/resources/css/theme.css';
 @import '../template-action-select.css';
@@ -97,7 +97,8 @@
 }
 
 :root {
-    --font-sans: 'Battambang', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
+    --font-sans: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 html,
@@ -117,18 +118,18 @@ body,
 .fi-input,
 .fi-select-input,
 .fi-textarea {
-    font-family: 'Battambang', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     letter-spacing: 0 !important;
 }
 
 .fi-logo,
 .fi-topbar,
 .fi-topbar * {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
 }
 
 .fi-header-heading {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
     font-size: 25px !important;
     line-height: 1.6 !important;
     font-weight: 700 !important;
@@ -137,7 +138,7 @@ body,
 
 .fi-breadcrumbs,
 .fi-breadcrumbs * {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
     font-size: 13px !important;
     line-height: 1.7 !important;
 }
@@ -157,14 +158,14 @@ body,
 }
 
 .fi-sidebar-item-label {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
     font-size: 14px !important;
     line-height: 1.7 !important;
     font-weight: 600 !important;
 }
 
 .fi-sidebar-group-label {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
     font-size: 13px !important;
     line-height: 1.7 !important;
     font-weight: 600 !important;
@@ -178,7 +179,7 @@ body,
 
 .fi-fo-field-wrp-label,
 .fi-fo-field-wrp-label span {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
     font-size: 14px !important;
     line-height: 1.8 !important;
     font-weight: 600 !important;
@@ -190,7 +191,7 @@ body,
 .fi-input-wrp input,
 .fi-input-wrp select,
 .fi-input-wrp textarea {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
     font-size: 14px !important;
     line-height: 1.8 !important;
     font-weight: 400 !important;
@@ -198,7 +199,7 @@ body,
 
 .fi-btn,
 .fi-btn-label {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
     font-size: 14px !important;
     line-height: 1.6 !important;
     font-weight: 600 !important;
@@ -208,7 +209,7 @@ body,
 .fi-ta-header-cell,
 .fi-ta-cell,
 .fi-ta-text {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
     font-size: 14px !important;
     line-height: 1.8 !important;
 }
@@ -217,7 +218,7 @@ body,
 .fi-tabs *,
 .fi-fo-wizard,
 .fi-fo-wizard * {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
 }
 
 .fi-fo-wizard-header-step-label {
@@ -228,7 +229,7 @@ body,
 
 [lang='km'],
 :lang(km) {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', system-ui, sans-serif !important;
     letter-spacing: 0 !important;
 }
 
@@ -296,7 +297,7 @@ html[lang='km'] .uhs-brand-logo-text {
 .fi-sidebar-header .uhs-brand-logo-kh,
 .fi-topbar .uhs-brand-logo-kh,
 .uhs-brand-logo-kh {
-    font-family: 'Kh Muol', 'Moul', sans-serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', sans-serif !important;
     font-size: 14px !important;
     font-weight: 700 !important;
     line-height: 1.35 !important;
@@ -304,7 +305,7 @@ html[lang='km'] .uhs-brand-logo-text {
 }
 
 .uhs-brand-logo-en {
-    font-family: 'Times New Roman', Times, serif !important;
+    font-family: 'Khmer OS Siemreap', 'Inter', sans-serif !important;
     font-size: 16px !important;
     font-weight: 700 !important;
     line-height: 1.2 !important;
