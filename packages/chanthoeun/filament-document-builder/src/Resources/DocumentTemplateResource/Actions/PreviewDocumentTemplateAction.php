@@ -3,6 +3,7 @@
 namespace Chanthoeun\FilamentDocumentBuilder\Resources\DocumentTemplateResource\Actions;
 
 use App\Support\FilamentActionPermissions;
+use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
 use Chanthoeun\FilamentDocumentBuilder\Models\DocumentTemplate;
 use Chanthoeun\FilamentDocumentBuilder\Resources\DocumentTemplateResource;
 use Chanthoeun\FilamentDocumentBuilder\Services\DocumentRenderer;
@@ -34,21 +35,13 @@ class PreviewDocumentTemplateAction
                 $data = [];
 
                 if (class_exists($record->model_class)) {
-                    $sampleRecord = $record->model_class::first();
-
-                    if ($sampleRecord) {
-                        $data = $sampleRecord;
-                    } else {
-                        Notification::make()
-                            ->title(__('filament-document-builder::document-builder.labels.no_records_found_title'))
-                            ->body(__('filament-document-builder::document-builder.labels.no_records_found_body', [
-                                'model' => $record->model_class,
-                            ]))
-                            ->warning()
-                            ->send();
-
-                        return;
+                    $query = $record->model_class::query();
+                    if (is_a($record->model_class, CustomFormEntry::class, true) && filled($record->custom_form_id)) {
+                        $query->where('custom_form_id', $record->custom_form_id);
                     }
+
+                    // A layout preview does not require a saved application or create a sample record.
+                    $data = $query->first() ?? [];
                 }
 
                 $renderer = app(DocumentRenderer::class);

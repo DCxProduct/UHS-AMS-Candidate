@@ -46,6 +46,18 @@ class DocumentTemplateDataBindingsTest extends TestCase
         ];
     }
 
+    public function test_generated_table_bindings_inherit_the_selected_document_font(): void
+    {
+        foreach (['Khmer OS Siemreap', 'Khmer OS Battambang'] as $family) {
+            $source = '<div style="font-family:'.$family.'">'.$this->blankTable('education').'</div>';
+            $patched = DocumentTemplateDataBindings::upgrade($source, $this->fieldNames());
+
+            $this->assertStringContainsString('.educational_institution', $patched);
+            $this->assertStringContainsString('font-family:'.$family, $patched);
+            $this->assertSame(1, substr_count($patched, 'font-family:'));
+        }
+    }
+
     #[DataProvider('guardedTableCases')]
     public function test_custom_nonblank_or_unrecognized_tables_are_preserved(string $firstCell, bool $differentHeader): void
     {

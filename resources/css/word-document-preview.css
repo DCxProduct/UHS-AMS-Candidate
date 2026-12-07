@@ -1,6 +1,8 @@
+@import '../../public/fonts/khmer-os-siemreap.css';
+
 :root {
     color-scheme: light;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Khmer Sangam MN', 'Noto Sans Khmer', 'Khmer OS Siemreap', sans-serif;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Khmer OS Siemreap', 'Khmer Sangam MN', 'Noto Sans Khmer', sans-serif;
     color: #374151;
     background: #f3f4f6;
 }

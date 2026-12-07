@@ -57,6 +57,38 @@ class StaticApplicationReceiptTest extends TestCase
         return ['table' => ['row'], 'PDF modal' => ['modal'], 'PDF HTTP approval' => ['http']];
     }
 
+    public static function receiptTimes(): array
+    {
+        return [
+            'morning' => ['10:27:00', '10:27 AM', '១០:២៧ ព្រឹក'],
+            'afternoon' => ['15:27:00', '3:27 PM', '៣:២៧ ល្ងាច'],
+        ];
+    }
+
+    #[DataProvider('receiptTimes')]
+    public function test_received_date_column_is_empty_until_receipt_and_keeps_the_original_date_in_both_locales(string $time, string $englishTime, string $khmerTime): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-04 '.$time, config('app.timezone')));
+        $entry = $this->entry($this->form(), 'approved');
+        Livewire::test(ListCustomFormEntries::class)
+            ->assertTableColumnExists('application_received_at')
+            ->assertTableColumnStateSet('application_received_at', null, $entry)
+            ->callTableAction('verify', $entry)
+            ->assertHasNoTableActionErrors();
+        $receivedAt = $entry->fresh()->data['application_received_at'];
+
+        $this->travel(2)->days();
+        $this->assertTrue(app(WorkflowCandidateVerifier::class)->verify($entry));
+        foreach (['en' => '04-December-2026 at '.$englishTime, 'km' => '០៤-ធ្នូ-២០២៦ ម៉ោង '.$khmerTime] as $locale => $formatted) {
+            app()->setLocale($locale);
+            $before = $this->row($entry);
+            Livewire::test(ListCustomFormEntries::class)
+                ->assertTableColumnStateSet('application_received_at', $receivedAt, $entry)
+                ->assertTableColumnFormattedStateSet('application_received_at', $formatted, $entry);
+            $this->assertSame($before, $this->row($entry));
+        }
+    }
+
     public static function staleReviewPaths(): array
     {
         return ['table' => ['row'], 'PDF modal footer' => ['modal']];

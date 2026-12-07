@@ -7,6 +7,7 @@ use App\Models\Major;
 use App\Support\CustomFormEntryFiles;
 use App\Support\CustomFormDefaultData;
 use App\Support\CustomFormUploadTypes;
+use App\Support\CustomFormUploads;
 use App\Support\DatePickerKeyboardInput;
 use App\Support\UserTypeOptions;
 use Chanthoeun\FilamentCustomForms\CustomFormPlugin;
@@ -402,22 +403,24 @@ class CustomFormEntryForm
 
                     case 'image':
                     case 'image_upload':
+                    case 'file':
+                    case 'fileupload':
                     case 'file_upload':
-                        $component = FileUpload::make("data.{$name}")
+                        $isDocument = in_array($type, ['file', 'file_upload', 'fileupload'], true);
+                        $component = CustomFormUploads::configure(FileUpload::make("data.{$name}"), (int) $fieldModel->custom_form_id, (int) $fieldModel->id)
                             ->disk((string) config('filament-custom-forms.uploads.disk', CustomFormPlugin::get()->getUploadDisk()))
-                            ->directory((string) config('filament-custom-forms.uploads.directory', CustomFormPlugin::get()->getUploadDirectory()))
                             ->visibility((string) config('filament-custom-forms.uploads.visibility', CustomFormPlugin::get()->getUploadVisibility()))
-                            ->acceptedFileTypes($type === 'file_upload'
+                            ->acceptedFileTypes($isDocument
                                 ? CustomFormUploadTypes::acceptedMimeTypes($options)
                                 : (array) config('filament-custom-forms.uploads.image_mime_types', [
                                     'image/jpeg',
                                     'image/png',
                                 ]))
-                            ->maxSize($type === 'file_upload'
+                            ->maxSize($isDocument
                                 ? (int) config('filament-custom-forms.uploads.max_size_kb', 10240)
                                 : 5120);
 
-        if ($type === 'file_upload') {
+        if ($isDocument) {
             $component
                 ->extraAttributes(['class' => 'uhs-document-file-upload'], merge: true)
                 ->openable(fn (): bool => CustomFormEntryResource::currentUserCanManageForms())

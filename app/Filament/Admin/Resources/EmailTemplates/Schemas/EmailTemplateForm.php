@@ -149,11 +149,11 @@ class EmailTemplateForm
 
             'relative_urls' => false,
             'remove_script_host' => false,
-            'font_family_formats' => 'Arial=arial,helvetica,sans-serif; Khmer Battambang=Battambang,sans-serif; Khmer Siemreap=Siemreap,sans-serif; Times New Roman="times new roman",times,serif;',
-            'content_style' => '@import url("https://fonts.googleapis.com/css2?family=Battambang:wght@400;700&family=Siemreap&display=swap"); '
+            'font_family_formats' => 'Arial=arial,helvetica,sans-serif; Khmer OS Siemreap="Khmer OS Siemreap",sans-serif; Khmer OS Battambang="Khmer OS Battambang",sans-serif; Times New Roman="times new roman",times,serif;',
+            'content_style' => '@import url("'.asset('fonts/khmer-os-siemreap.css').'"); '
                 .'html { background: #f4f4f5; padding: 20px 0; } '
                 .'body { max-width: 600px; margin: 0 auto !important; padding: 32px !important; background: #fff; '
-                .'border: 1px solid #e4e4e7; border-radius: 10px; font-family: Arial, "Battambang", sans-serif; font-size: 15px; line-height: 1.6; color: #18181b; }',
+                .'border: 1px solid #e4e4e7; border-radius: 10px; font-family: Arial, "Khmer OS Siemreap", sans-serif; font-size: 15px; line-height: 1.6; color: #18181b; }',
             'plugins' => 'custom_shapes autoresize directionality advlist autolink link image lists charmap searchreplace visualblocks code fullscreen table emoticons help',
             'toolbar' => 'undo redo removeformat | fontfamily fontsize styles | bold italic underline | forecolor backcolor | alignleft aligncenter alignright alignjustify | numlist bullist outdent indent | table hr | image link emoticons insert_variable | code fullscreen help',
         ];

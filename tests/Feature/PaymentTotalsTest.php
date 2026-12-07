@@ -713,8 +713,8 @@ class PaymentTotalsTest extends TestCase
             );
 
             $this->assertStringContainsString('background-color: #003b95', $pdfHtml);
-            $this->assertStringContainsString('font-family: khmermuol, khmerbattambang, calibri, sans-serif', $pdfHtml);
-            $this->assertStringContainsString('font-family: khmerbattambang, calibri, sans-serif', $pdfHtml);
+            $this->assertStringContainsString('font-family: khmermuol, khmerossiemreap, calibri, sans-serif', $pdfHtml);
+            $this->assertStringContainsString('font-family: khmerossiemreap, calibri, sans-serif', $pdfHtml);
             $this->assertStringContainsString('class="report-title report-title-latin"', $pdfHtml);
             $this->assertStringContainsString('class="report-subtitle"', $pdfHtml);
             $this->assertStringContainsString('ព្រះរាជាណាចក្រកម្ពុជា', $pdfHtml);
@@ -795,7 +795,7 @@ class PaymentTotalsTest extends TestCase
             $this->assertStringContainsString('width="29"', $worksheetXml);
 
             $stylesXml = $this->invokeProtectedStatic(PaymentsTable::class, 'stylesXml', []);
-            $this->assertStringContainsString('<name val="Khmer OS Battambang"/>', $stylesXml);
+            $this->assertStringContainsString('<name val="Khmer OS Siemreap"/>', $stylesXml);
             $this->assertStringContainsString('<name val="Khmer OS Muol Light"/>', $stylesXml);
         } finally {
             app()->setLocale($originalLocale);

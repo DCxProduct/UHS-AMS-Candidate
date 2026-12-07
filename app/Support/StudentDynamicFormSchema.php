@@ -165,9 +165,8 @@ class StudentDynamicFormSchema
             'date', 'date_picker', 'datepicker' => DatePickerKeyboardInput::apply(
                 DatePicker::make($name)->native(false)
             ),
-            'image', 'image_upload', 'file', 'file_upload', 'fileupload' => FileUpload::make($name)
+            'image', 'image_upload', 'file', 'file_upload', 'fileupload' => CustomFormUploads::configure(FileUpload::make($name), (int) $field->custom_form_id, (int) $field->id)
                 ->disk((string) config('filament-custom-forms.uploads.disk', 'private'))
-                ->directory((string) config('filament-custom-forms.uploads.directory', 'custom-form-uploads'))
                 ->visibility((string) config('filament-custom-forms.uploads.visibility', 'private'))
                 ->acceptedFileTypes(in_array($type, ['image', 'image_upload'], true)
                     ? (array) config('filament-custom-forms.uploads.image_mime_types', [

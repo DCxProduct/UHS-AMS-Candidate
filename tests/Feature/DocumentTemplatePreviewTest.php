@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Chanthoeun\FilamentCustomForms\Models\CustomForm;
+use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
 use Chanthoeun\FilamentDocumentBuilder\Models\DocumentTemplate;
 use Chanthoeun\FilamentDocumentBuilder\Resources\DocumentTemplateResource\Pages\EditDocumentTemplate;
 use Chanthoeun\FilamentDocumentBuilder\Resources\DocumentTemplateResource\Pages\ListDocumentTemplates;
@@ -89,6 +91,92 @@ class DocumentTemplatePreviewTest extends TestCase
             ->assertActionHidden('preview_pdf')->assertActionVisible('delete');
         Livewire::test(ListDocumentTemplates::class)
             ->assertTableActionHidden('preview_pdf', $template);
+    }
+
+    #[DataProvider('previewLocations')]
+    public function test_a_template_can_be_previewed_without_any_candidate_records(bool $edit): void
+    {
+        $this->operator->givePermissionTo(Permission::findOrCreate('PreviewPdf:DocumentTemplate', 'web'));
+        $template = $this->template();
+        $template->update(['model_class' => CustomFormEntry::class, 'content' => '<p>Candidate: {{ data.first_name_kh }}</p>']);
+        $before = $template->fresh()->getRawOriginal();
+        $this->assertDatabaseCount('custom_form_entries', 0);
+        $this->mock(DocumentRenderer::class, function ($mock) use ($template): void {
+            $mock->shouldReceive('renderPreview')->once()
+                ->withArgs(fn (DocumentTemplate $record, array $data): bool => $record->is($template) && $data === [])
+                ->andReturn(new class
+                {
+                    public function output(): string
+                    {
+                        return '%PDF-empty-layout-preview';
+                    }
+                });
+        });
+
+        if ($edit) {
+            Livewire::test(EditDocumentTemplate::class, ['record' => $template->id])
+                ->callAction('preview_pdf')->assertHasNoActionErrors()
+                ->assertFileDownloaded('preview.pdf', content: '%PDF-empty-layout-preview');
+        } else {
+            Livewire::test(ListDocumentTemplates::class)
+                ->callTableAction('preview_pdf', $template)->assertHasNoTableActionErrors()
+                ->assertFileDownloaded('preview.pdf', content: '%PDF-empty-layout-preview');
+        }
+
+        $this->assertSame($before, $template->fresh()->getRawOriginal());
+        $this->assertDatabaseCount('custom_form_entries', 0);
+    }
+
+    public static function formSampleCases(): array
+    {
+        return ['matching application exists' => [true], 'only another form has applications' => [false]];
+    }
+
+    #[DataProvider('formSampleCases')]
+    public function test_candidate_samples_are_taken_only_from_the_templates_form(bool $hasMatchingEntry): void
+    {
+        $this->operator->givePermissionTo(Permission::findOrCreate('PreviewPdf:DocumentTemplate', 'web'));
+        $otherForm = CustomForm::query()->create(['name' => 'Other form', 'slug' => 'other-preview-form', 'is_active' => true]);
+        $form = CustomForm::query()->create(['name' => 'Template form', 'slug' => 'template-preview-form', 'is_active' => true]);
+        CustomFormEntry::query()->forceCreate(['custom_form_id' => $otherForm->id, 'created_by' => $this->operator->id, 'data' => ['first_name_kh' => 'Other form candidate']]);
+        $entry = $hasMatchingEntry
+            ? CustomFormEntry::query()->forceCreate(['custom_form_id' => $form->id, 'created_by' => $this->operator->id, 'data' => ['first_name_kh' => 'Matching candidate']])
+            : null;
+        $template = $this->template();
+        $template->update(['model_class' => CustomFormEntry::class, 'custom_form_id' => $form->id]);
+        $before = CustomFormEntry::query()->get()->map->getRawOriginal()->all();
+        $this->mock(DocumentRenderer::class, function ($mock) use ($entry): void {
+            $mock->shouldReceive('renderPreview')->once()
+                ->withArgs(fn (DocumentTemplate $record, array|CustomFormEntry $sample): bool => $entry ? $sample instanceof CustomFormEntry && $sample->is($entry) : $sample === [])
+                ->andReturn(new class
+                {
+                    public function output(): string
+                    {
+                        return '%PDF-scoped-preview';
+                    }
+                });
+        });
+        Livewire::test(EditDocumentTemplate::class, ['record' => $template->id])
+            ->callAction('preview_pdf')->assertHasNoActionErrors()
+            ->assertFileDownloaded('preview.pdf', content: '%PDF-scoped-preview');
+        $this->assertSame($before, CustomFormEntry::query()->get()->map->getRawOriginal()->all());
+    }
+
+    public function test_real_layout_preview_downloads_even_when_no_candidate_application_exists(): void
+    {
+        $this->operator->givePermissionTo(Permission::findOrCreate('PreviewPdf:DocumentTemplate', 'web'));
+        $template = $this->template();
+        $template->update([
+            'model_class' => CustomFormEntry::class,
+            'content' => '<h2 style="font-family:Khmer OS Siemreap">ព័ត៌មានបេក្ខជន</h2><p>{{ data.first_name_kh }} {{ data.last_name_kh }}</p>',
+        ]);
+        $before = $template->fresh()->getRawOriginal();
+
+        Livewire::test(EditDocumentTemplate::class, ['record' => $template->id])
+            ->callAction('preview_pdf')->assertHasNoActionErrors()->assertFileDownloaded('preview.pdf');
+
+        $this->assertDatabaseCount('custom_form_entries', 0);
+        $this->assertSame($before, $template->fresh()->getRawOriginal());
     }
 
     public function test_missing_model_keeps_the_existing_warning_and_does_not_render_a_pdf(): void

@@ -174,7 +174,7 @@ class PaymentReceivedByTest extends TestCase
         $this->assertStringContainsString('>SITHAN VIRATANA</div>', $pdfHtml);
         $this->assertStringContainsString('រាជធានីភ្នំពេញ ថ្ងៃទី <strong class="report-date-bold">២២</strong> ខែ <strong class="report-date-bold">តុលា</strong> ឆ្នាំ <strong class="report-date-bold">២០២៦</strong>', $pdfHtml);
         $this->assertStringContainsString('width: 27.272727272727%', $pdfHtml);
-        $this->assertStringContainsString('font-family: khmermuol, khmerbattambang, sans-serif; font-size: 10pt; font-weight: bold;', $pdfHtml);
+        $this->assertStringContainsString('font-family: khmermuol, khmerossiemreap, sans-serif; font-size: 10pt; font-weight: bold;', $pdfHtml);
     }
 
     public function test_payment_report_handed_over_name_prefers_khmer_and_falls_back_to_latin(): void

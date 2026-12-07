@@ -1,6 +1,7 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import '../../../../public/fonts/khmer-os-siemreap.css';
 @source '../../../../vendor/bezhansalleh/filament-language-switch/';
 
-@import url('https://fonts.googleapis.com/css2?family=Battambang:wght@100;300;400;700;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
 @import '/vendor/filament/filament/resources/css/theme.css';
 @import '../template-action-select.css';
@@ -17,38 +18,39 @@
 /* =====================================================
    GLOBAL LANGUAGE FONT SETUP
    English = Inter
-   Khmer   = Battambang
+   Khmer   = Khmer OS Siemreap
 ===================================================== */
 
 :root {
-    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-family: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, sans-serif !important;
+    --font-sans: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 html[lang='en'],
 html[lang='en'] body {
-    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    --font-sans: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     letter-spacing: 0 !important;
 }
 
 html[lang='km'],
 html[lang='km'] body {
-    --font-sans: 'Battambang', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-family: 'Battambang', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    --font-sans: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
     letter-spacing: 0 !important;
 }
 
-/* Khmer text anywhere should use Battambang */
+/* Khmer glyphs use Khmer OS Siemreap while Latin text keeps Inter */
 [lang='km'],
 :lang(km) {
-    font-family: 'Battambang', 'Inter', system-ui, sans-serif !important;
+    font-family: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, sans-serif !important;
     letter-spacing: 0 !important;
 }
 
-/* English text anywhere should use Inter */
+/* English text uses Inter; Khmer glyphs fall back to Khmer OS Siemreap */
 [lang='en'],
 :lang(en) {
-    font-family: 'Inter', system-ui, sans-serif !important;
+    font-family: 'Inter', 'Inter Variable', 'Khmer OS Siemreap', system-ui, sans-serif !important;
 }
 
 /* =====================================================

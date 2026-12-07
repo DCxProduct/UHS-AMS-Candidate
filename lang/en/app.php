@@ -336,6 +336,7 @@ return [
             'gender' => 'Gender',
             'phone_number' => 'Phone Number',
             'academic_year' => 'Academic Year',
+            'application_received_at' => 'Application Received Date',
         ],
         'options' => [
             'gender' => [
