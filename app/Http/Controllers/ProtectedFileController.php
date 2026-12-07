@@ -44,6 +44,10 @@ class ProtectedFileController extends Controller
             $path = collect($path)->flatten()->filter()->first();
         }
 
+        $files = app(CustomFormEntryFiles::class);
+        $normalized = $files->normalizePath((string) $path);
+        abort_unless($normalized !== null && collect($files->files($entry))->contains('path', $normalized), 404);
+
         return $this->fileResponse((string) $path, 'candidate-document');
     }
 

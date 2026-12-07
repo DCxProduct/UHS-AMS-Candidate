@@ -44,7 +44,7 @@ class CustomFormEntryFiles
         foreach ($paths as $file) {
             $resolved = $this->resolveFile((string) $file['path']);
 
-            if ($resolved === null || isset($seenPaths[$resolved['path']])) {
+            if ($resolved === null || ! $this->belongsToEntry($entry, $resolved['path']) || isset($seenPaths[$resolved['path']])) {
                 continue;
             }
 
@@ -250,6 +250,17 @@ class CustomFormEntryFiles
         }
     }
 
+    public function belongsToEntry(CustomFormEntry $entry, string $path): bool
+    {
+        $base = preg_quote(trim((string) config('filament-custom-forms.uploads.directory', 'custom-form-uploads'), '/'), '#');
+        if (preg_match('#^'.$base.'/candidates/(\d+)/#', $path, $matches)) {
+            return filled($entry->created_by) && (int) $matches[1] === (int) $entry->created_by;
+        }
+
+        // Older paths remain tied to their existing entry data.
+        return true;
+    }
+
     protected function resolveFile(string $path): ?array
     {
         $normalizedPath = $this->normalizePath($path);
@@ -271,7 +282,7 @@ class CustomFormEntryFiles
             : null;
     }
 
-    protected function normalizePath(string $path): ?string
+    public function normalizePath(string $path): ?string
     {
         $path = trim(str_replace('\\', '/', $path));
 
