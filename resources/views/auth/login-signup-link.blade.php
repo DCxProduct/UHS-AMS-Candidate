@@ -228,7 +228,7 @@
 
                         const customLabel = document.createElement('label');
                         customLabel.style.fontSize = '0.875rem';
-                        customLabel.style.fontWeight = '700';
+                        customLabel.style.fontWeight = '400';
                         customLabel.style.color = 'var(--text-main, #1f2937)';
                         if (document.documentElement.classList.contains('dark')) {
                             customLabel.style.color = '#ffffff';

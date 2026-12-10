@@ -34,7 +34,7 @@ class GuideBookPolicy
 
     public function reset(User $user, GuideBook $guide): bool
     {
-        return $this->update($user, $guide) && $user->can('Reset:GuideBook');
+        return false;
     }
 
     public function deleteAny(User $user): bool

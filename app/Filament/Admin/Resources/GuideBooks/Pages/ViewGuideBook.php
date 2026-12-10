@@ -12,9 +12,15 @@ class ViewGuideBook extends ViewRecord
 {
     protected static string $resource = GuideBookResource::class;
 
+    public function getTitle(): string
+    {
+        return __('guide_books.'.$this->getRecord()->audience.'_guide');
+    }
+
     protected function getHeaderActions(): array
     {
         return [
+            ...EditGuideBook::audienceActions(),
             Action::make('preview')->label(__('guide_books.open_file'))->icon('heroicon-o-arrow-top-right-on-square')
                 ->url(fn (): string => route('guide-books.preview', $this->getRecord()))->openUrlInNewTab()
                 ->visible(fn (): bool => GuideBook::validFilePath($this->getRecord()->file_path)),

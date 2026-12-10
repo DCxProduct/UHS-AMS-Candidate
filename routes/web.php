@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\PhonePasswordResetController;
 use App\Http\Controllers\DbSyncController;
+use App\Http\Controllers\GuideBookController;
 use BezhanSalleh\LanguageSwitch\Events\LocaleChanged;
 use BezhanSalleh\LanguageSwitch\LanguageSwitch;
 use Illuminate\Support\Facades\Route;
@@ -137,6 +138,13 @@ Route::middleware('guest')
     });
 
 // Published system guides are available before signing in.
+Route::prefix('system-guide-books')->name('system-guide-books.')->group(function () {
+    Route::get('/', [GuideBookController::class, 'index'])->name('index');
+    Route::get('/open', [GuideBookController::class, 'open'])->name('open');
+    Route::get('/{guideBook}', [GuideBookController::class, 'show'])->whereNumber('guideBook')->name('show');
+    Route::get('/{guideBook}/file', [GuideBookController::class, 'file'])->whereNumber('guideBook')->name('file');
+});
+
 Route::get('/guide-books', [\App\Http\Controllers\GuideBookController::class, 'index'])->name('guide-books.index');
 Route::get('/guide-books/open', [\App\Http\Controllers\GuideBookController::class, 'open'])->name('guide-books.open');
 Route::get('/guide-books/{guideBook}', [\App\Http\Controllers\GuideBookController::class, 'show'])->whereNumber('guideBook')->name('guide-books.show');

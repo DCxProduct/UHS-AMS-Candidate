@@ -14,6 +14,7 @@ use App\Filament\Student\Pages\SubmissionNextSteps;
 use App\Http\Middleware\CheckUserActive;
 use App\Http\Middleware\SecurityHeaders;
 use App\Models\ClosingDate;
+use App\Models\GuideBook;
 use App\Models\SystemUser;
 use App\Support\ClosingDateWorkflow;
 use App\Support\DashboardUserAccess;
@@ -103,7 +104,9 @@ class AppPanelProvider extends PanelProvider
 
             ->renderHook(
                 PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
-                fn (): View => view('guide-books.login-link'),
+                fn (array $scopes): View => view('guide-books.login-link', [
+                    'guideAudience' => in_array(SystemUserLogin::class, $scopes, true) ? GuideBook::SYSTEM : GuideBook::CANDIDATE,
+                ]),
             )
 
             ->renderHook(
