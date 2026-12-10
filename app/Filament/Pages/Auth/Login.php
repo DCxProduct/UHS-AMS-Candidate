@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Auth;
 
 use App\Models\AccountUser;
 use App\Models\User;
+use App\Support\LoginPortal;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
@@ -32,17 +33,32 @@ class Login extends BaseLogin
 
     public function getTitle(): string|Htmlable
     {
-        return __('app.sign_in');
+        return $this->getHeading();
     }
 
     public function getHeading(): string|Htmlable
     {
-        return __('app.sign_in');
+        return __('login_portals.candidate_heading');
     }
 
     public function getSubheading(): string|Htmlable|null
     {
         return null;
+    }
+
+    protected function isSystemUserLogin(): bool
+    {
+        return false;
+    }
+
+    protected function loginIdentifierLabel(): string
+    {
+        return __('app.login_identifier');
+    }
+
+    protected function loginIdentifierPlaceholder(): string
+    {
+        return __('app.enter_login_identifier');
     }
 
     protected function getAuthenticateFormAction(): Action
@@ -57,8 +73,8 @@ class Login extends BaseLogin
         return $schema
             ->components([
                 TextInput::make('login')
-                    ->label(__('app.login_identifier'))
-                    ->placeholder(__('app.enter_login_identifier'))
+                    ->label($this->loginIdentifierLabel())
+                    ->placeholder($this->loginIdentifierPlaceholder())
                     ->required()
                     ->autofocus()
                     ->autocomplete('username')
@@ -133,6 +149,12 @@ class Login extends BaseLogin
         $validPassword = Hash::check($password, $passwordHash) && $hasPassword;
 
         if (! $user || ! $validPassword) {
+            throw ValidationException::withMessages([
+                'data.login' => __('auth.failed'),
+            ]);
+        }
+
+        if (LoginPortal::isSystemUser($user) !== $this->isSystemUserLogin()) {
             throw ValidationException::withMessages([
                 'data.login' => __('auth.failed'),
             ]);

@@ -21,7 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([__DIR__.'/../app/Console/Commands'])
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->redirectGuestsTo('/login');
+        $middleware->redirectGuestsTo(fn (Request $request): string =>
+            $request->is('admin', 'admin/*') ? '/admin/login' : '/login'
+        );
         $middleware->prependToPriorityList(
             before: AuthenticatesRequests::class,
             prepend: CheckUserActive::class,

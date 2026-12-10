@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\LoginPortal;
 use App\Support\NotificationLanguage;
 use Closure;
 use Filament\Notifications\Notification;
@@ -13,6 +14,10 @@ class CheckUserActive
     public function handle(Request $request, Closure $next)
     {
         $user = $request->user();
+        if ($request->isMethod('POST') && $request->is('logout')) {
+            $request->attributes->set('auth.logout_login_url', LoginPortal::loginUrl($user));
+        }
+
         $current = $user?->fresh();
 
         if ($user && (! (bool) $current?->is_active
@@ -31,7 +36,7 @@ class CheckUserActive
                 return response()->json(['message' => 'This account is inactive.'], 403);
             }
 
-            return redirect('/login');
+            return redirect(LoginPortal::loginUrl($user));
         }
 
         return $next($request);

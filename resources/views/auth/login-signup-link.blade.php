@@ -3,6 +3,9 @@
     $registerUrl = \Illuminate\Support\Facades\Route::has($registerRoute)
         ? route($registerRoute)
         : url('register');
+    if ($isSystemLogin ?? false) {
+        $registerUrl = '';
+    }
 
     $currentLocale = app()->getLocale();
 @endphp

@@ -56,6 +56,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(\Filament\Auth\Http\Responses\Contracts\LogoutResponse::class, \App\Http\Responses\LogoutResponse::class);
         $this->app->scoped(WorkflowButtonColors::class);
         $this->app->scoped(WorkflowConfigurationUsage::class);
         $this->app->scoped(\App\Support\SidebarNavigation::class);
