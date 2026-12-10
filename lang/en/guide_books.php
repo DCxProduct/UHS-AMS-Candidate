@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'system_guide' => 'System User Guide', 'candidate_guide' => 'Candidate Guide',
     'navigation' => 'Guide Books', 'singular' => 'Guide Book', 'login_link' => 'System guide books',
     'introduction' => 'Read the guides below for help using the system. No sign-in is required.',
     'title_en' => 'Title (English)', 'title_km' => 'Title (Khmer)',

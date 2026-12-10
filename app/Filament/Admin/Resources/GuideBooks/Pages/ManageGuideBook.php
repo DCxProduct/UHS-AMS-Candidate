@@ -16,11 +16,13 @@ class ManageGuideBook extends Page
     {
         $resource = static::getResource();
         abort_unless($resource::canViewAny(), 403);
-        $guide = $resource::getEloquentQuery()->orderBy('id')->first();
+        $audience = request()->query('audience', GuideBook::SYSTEM);
+        abort_unless(in_array($audience, [GuideBook::SYSTEM, GuideBook::CANDIDATE], true), 404);
+        $guide = $resource::getEloquentQuery()->forAudience($audience)->orderBy('id')->first();
 
         if (! $guide) {
             abort_unless($resource::canEdit(new GuideBook), 403);
-            $guide = GuideBook::ensureDefault();
+            $guide = GuideBook::ensureDefault($audience);
         }
 
         if ($resource::canEdit($guide)) {

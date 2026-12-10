@@ -9,7 +9,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 
@@ -69,7 +68,7 @@ class GuideBookResource extends Resource
                     ->disk('guide_books')->directory('files')->visibility('private')
                     ->acceptedFileTypes(GuideBook::MIME_TYPES)->maxSize(10240)
                     ->storeFileNamesIn('file_name')->previewable(false)
-                    ->required(fn ($livewire, Get $get): bool => ! ($livewire instanceof Pages\EditGuideBook && $livewire->guideResetPending) || (bool) $get('is_published'))
+                    ->required()
                     ->columnSpanFull(),
                 Toggle::make('is_published')->label(__('guide_books.published'))->default(false),
             ]),

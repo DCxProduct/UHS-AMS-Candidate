@@ -9,37 +9,50 @@ use Illuminate\Support\Facades\Storage;
 
 class GuideBookController extends Controller
 {
-    public function index()
+    private function audience(Request $request): string
     {
-        return view('guide-books.index', ['guides' => GuideBook::query()
-            ->published()->orderBy('id')->paginate(12)]);
+        return $request->routeIs('system-guide-books.*') ? GuideBook::SYSTEM : GuideBook::CANDIDATE;
     }
 
-    public function open()
+    private function viewData(Request $request): array
     {
-        $guide = GuideBook::query()->published()
-            ->orderBy('id')->first();
+        $system = $this->audience($request) === GuideBook::SYSTEM;
+
+        return [
+            'guideRoutePrefix' => $system ? 'system-guide-books' : 'guide-books',
+            'guideLoginPath' => $system ? '/admin/login' : config('guide-books.login_path'),
+        ];
+    }
+
+    public function index(Request $request)
+    {
+        return view('guide-books.index', [...$this->viewData($request), 'guides' => GuideBook::query()
+            ->forAudience($this->audience($request))->published()->orderBy('id')->paginate(12)]);
+    }
+
+    public function open(Request $request)
+    {
+        $guide = GuideBook::query()->forAudience($this->audience($request))->published()->orderBy('id')->first();
+        $prefix = $this->viewData($request)['guideRoutePrefix'];
 
         return $guide
-            ? redirect()->route('guide-books.show', $guide)
-            : redirect()->route('guide-books.index');
+            ? redirect()->route($prefix.'.show', $guide)
+            : redirect()->route($prefix.'.index');
     }
 
-    private function publishedGuide(int $guideBook): GuideBook
+    private function publishedGuide(Request $request, int $guideBook): GuideBook
     {
-        return GuideBook::query()->published()->findOrFail($guideBook);
+        return GuideBook::query()->forAudience($this->audience($request))->published()->findOrFail($guideBook);
     }
 
-    public function show(int $guideBook)
+    public function show(Request $request, int $guideBook)
     {
-        return view('guide-books.show', ['guide' => $this->publishedGuide($guideBook)]);
+        return view('guide-books.show', [...$this->viewData($request), 'guide' => $this->publishedGuide($request, $guideBook)]);
     }
 
     public function file(Request $request, int $guideBook)
     {
-        $guide = $this->publishedGuide($guideBook);
-
-        return $this->stream($request, $guide);
+        return $this->stream($request, $this->publishedGuide($request, $guideBook));
     }
 
     public function preview(Request $request, GuideBook $guideBook)

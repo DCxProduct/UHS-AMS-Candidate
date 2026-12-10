@@ -15,6 +15,7 @@ class PublicGuideBookTest extends TestCase
     {
         parent::setUp();
         (require database_path('migrations/2026_11_26_000002_create_system_guide_books_table.php'))->up();
+        (require database_path('migrations/2026_12_10_000001_separate_guide_book_audiences.php'))->up();
         Storage::fake('guide_books');
     }
 
@@ -24,7 +25,7 @@ class PublicGuideBookTest extends TestCase
         Storage::disk('guide_books')->put($path, "%PDF-1.4\nGuide book\n%%EOF");
 
         return GuideBook::create([
-            'title_en' => 'System guide', 'title_km' => 'សៀវភៅណែនាំប្រព័ន្ធ',
+            'audience' => GuideBook::CANDIDATE, 'title_en' => 'System guide', 'title_km' => 'សៀវភៅណែនាំប្រព័ន្ធ',
             'file_path' => $path, 'file_name' => 'guide.pdf',
             'is_published' => true, ...$data,
         ]);
@@ -186,5 +187,60 @@ class PublicGuideBookTest extends TestCase
     {
         $this->get(route('guide-books.index'))->assertOk()->assertSee(__('guide_books.empty'));
         $this->get(config('guide-books.login_path'))->assertOk()->assertSee('data-fi-modal-id="login-guide-book"', false);
+    }
+
+    public function test_login_pages_and_public_routes_only_show_their_own_audience(): void
+    {
+        $system = $this->guide(['audience' => GuideBook::SYSTEM, 'title_en' => 'Staff-only instructions']);
+        $candidate = $this->guide(['title_en' => 'Candidate-only instructions']);
+
+        foreach ([['guide-books', '/login', $candidate, $system], ['system-guide-books', '/admin/login', $system, $candidate]] as [$prefix, $login, $own, $other]) {
+            $this->withSession(['locale' => 'en'])->get($login)->assertOk()
+                ->assertSee($own->title_en)->assertSee(route($prefix.'.file', $own), false)
+                ->assertDontSee($other->title_en)->assertDontSee($other->file_path);
+            $this->get(route($prefix.'.index', ['audience' => $other->audience]))->assertOk()
+                ->assertSee($own->title_en)->assertDontSee($other->title_en);
+            $this->get(route($prefix.'.open'))->assertRedirect(route($prefix.'.show', $own));
+            $this->get(route($prefix.'.show', $own))->assertOk()->assertSee(url($login), false);
+            $this->get(route($prefix.'.file', $own))->assertOk();
+            foreach (['show', 'file'] as $action) {
+                $this->get(route($prefix.'.'.$action, ['guideBook' => $other, 'audience' => $other->audience]))->assertNotFound();
+            }
+            $own->update(['is_published' => false]);
+            $this->get(route($prefix.'.show', $own))->assertNotFound();
+            $this->get(route($prefix.'.file', $own))->assertNotFound();
+            $this->get(route($prefix.'.open'))->assertRedirect(route($prefix.'.index'));
+            $this->get($login)->assertOk()->assertDontSee($own->title_en)->assertDontSee($other->title_en);
+            $own->update(['is_published' => true]);
+        }
+    }
+
+    public function test_audience_migration_preserves_existing_records_and_files_and_seeds_a_separate_blank_candidate_guide(): void
+    {
+        Schema::table('system_guide_books', function (Blueprint $table): void {
+            $table->dropIndex(['audience']);
+            $table->dropColumn('audience');
+        });
+        Storage::disk('guide_books')->put('files/existing.pdf', "%PDF-1.4\nOld instructions\n%%EOF");
+        DB::table('system_guide_books')->insert([
+            'id' => 1, ...GuideBook::defaultData(), 'title_en' => 'Keep this title',
+            'file_path' => 'files/existing.pdf', 'file_name' => 'existing.pdf', 'is_published' => true,
+            'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00',
+        ]);
+        $before = (array) DB::table('system_guide_books')->where('id', 1)->first();
+        $migration = require database_path('migrations/2026_12_10_000001_separate_guide_book_audiences.php');
+        $migration->up();
+        $migration->up();
+        $this->assertEquals([...$before, 'audience' => GuideBook::SYSTEM], GuideBook::findOrFail(1)->getAttributes());
+        $candidate = GuideBook::query()->forAudience(GuideBook::CANDIDATE)->sole();
+        $this->assertSame('', $candidate->file_path);
+        $this->assertFalse($candidate->is_published);
+        $this->assertSame($candidate->id, GuideBook::ensureDefault(GuideBook::CANDIDATE)->id);
+        $this->assertSame(1, GuideBook::ensureDefault()->id);
+        Storage::disk('guide_books')->assertExists('files/existing.pdf');
+        $this->assertDatabaseCount('system_guide_books', 2);
+        $migration->down();
+        $this->assertSame(GuideBook::SYSTEM, GuideBook::findOrFail(1)->audience);
+        $this->assertDatabaseCount('system_guide_books', 2);
     }
 }

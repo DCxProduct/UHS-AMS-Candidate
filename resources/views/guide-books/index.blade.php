@@ -7,7 +7,7 @@
             <span class="tag">{{ strtolower(pathinfo($guide->file_path, PATHINFO_EXTENSION)) === 'pdf' ? 'PDF' : __('guide_books.image') }}</span>
             <h2>{{ $guide->localized('title') }}</h2>
             @if ($guide->localized('description'))<p class="muted">{{ $guide->localized('description') }}</p>@endif
-            <a class="button" href="{{ route('guide-books.show', $guide) }}">{{ __('guide_books.open') }}</a>
+            <a class="button" href="{{ route($guideRoutePrefix.'.show', $guide) }}">{{ __('guide_books.open') }}</a>
         </article>
     @empty
         <div class="card empty"><h2>{{ __('guide_books.empty') }}</h2><p class="muted">{{ __('guide_books.empty_help') }}</p></div>

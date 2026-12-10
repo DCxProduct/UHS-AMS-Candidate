@@ -11,11 +11,11 @@
 </head>
 <body>
 <header><div class="bar">
-    <a class="brand" href="{{ route('guide-books.index') }}"><img src="{{ asset('images/UHS_logo.png') }}" alt="UHS"><span>{{ __('guide_books.navigation') }}</span></a>
+    <a class="brand" href="{{ route($guideRoutePrefix.'.index') }}"><img src="{{ asset('images/UHS_logo.png') }}" alt="UHS"><span>{{ __('guide_books.navigation') }}</span></a>
     <nav class="links" aria-label="{{ __('guide_books.navigation') }}">
         <a href="{{ route('language.toggle', ['locale' => 'km']) }}" lang="km">ខ្មែរ</a>
         <a href="{{ route('language.toggle', ['locale' => 'en']) }}" lang="en">English</a>
-        <a href="{{ url(config('guide-books.login_path')) }}">{{ __('guide_books.back_to_login') }}</a>
+        <a href="{{ url($guideLoginPath) }}">{{ __('guide_books.back_to_login') }}</a>
     </nav>
 </div></header>
 <main>@yield('content')</main>

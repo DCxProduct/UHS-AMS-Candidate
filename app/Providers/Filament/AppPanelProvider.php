@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Livewire\DatabaseNotifications;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\Register;
+use App\Filament\Pages\Auth\SystemUserLogin;
 use App\Filament\Pages\Dashboard as AppDashboard;
 use App\Filament\Pages\Sync as SyncPage;
 use App\Filament\Student\Pages\ContactUs;
@@ -13,6 +14,7 @@ use App\Filament\Student\Pages\SubmissionNextSteps;
 use App\Http\Middleware\CheckUserActive;
 use App\Http\Middleware\SecurityHeaders;
 use App\Models\ClosingDate;
+use App\Models\GuideBook;
 use App\Models\SystemUser;
 use App\Support\ClosingDateWorkflow;
 use App\Support\DashboardUserAccess;
@@ -43,6 +45,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -62,6 +65,9 @@ class AppPanelProvider extends PanelProvider
 
             ->login(Login::class)
             ->registration(Register::class)
+            ->routes(function (): void {
+                Route::get('/admin/login', SystemUserLogin::class)->name('auth.system-login');
+            })
 
             ->databaseNotifications(livewireComponent: DatabaseNotifications::class)
             ->viteTheme('resources/css/filament/student/theme.css')
@@ -91,12 +97,16 @@ class AppPanelProvider extends PanelProvider
 
             ->renderHook(
                 PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
-                fn (): View => view('auth.login-signup-link'),
+                fn (array $scopes): View => view('auth.login-signup-link', [
+                    'isSystemLogin' => in_array(SystemUserLogin::class, $scopes, true),
+                ]),
             )
 
             ->renderHook(
                 PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
-                fn (): View => view('guide-books.login-link'),
+                fn (array $scopes): View => view('guide-books.login-link', [
+                    'guideAudience' => in_array(SystemUserLogin::class, $scopes, true) ? GuideBook::SYSTEM : GuideBook::CANDIDATE,
+                ]),
             )
 
             ->renderHook(
@@ -176,6 +186,8 @@ class AppPanelProvider extends PanelProvider
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
             ])
+
+            ->middleware([\App\Http\Middleware\CheckCandidateMaintenance::class], isPersistent: true)
 
             ->authMiddleware([
                 CheckUserActive::class,

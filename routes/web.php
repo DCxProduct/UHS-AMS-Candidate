@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\PhonePasswordResetController;
 use App\Http\Controllers\DbSyncController;
+use App\Http\Controllers\GuideBookController;
 use BezhanSalleh\LanguageSwitch\Events\LocaleChanged;
 use BezhanSalleh\LanguageSwitch\LanguageSwitch;
 use Illuminate\Support\Facades\Route;
@@ -137,8 +138,24 @@ Route::middleware('guest')
     });
 
 // Published system guides are available before signing in.
+Route::prefix('system-guide-books')->name('system-guide-books.')->group(function () {
+    Route::get('/', [GuideBookController::class, 'index'])->name('index');
+    Route::get('/open', [GuideBookController::class, 'open'])->name('open');
+    Route::get('/{guideBook}', [GuideBookController::class, 'show'])->whereNumber('guideBook')->name('show');
+    Route::get('/{guideBook}/file', [GuideBookController::class, 'file'])->whereNumber('guideBook')->name('file');
+});
+
 Route::get('/guide-books', [\App\Http\Controllers\GuideBookController::class, 'index'])->name('guide-books.index');
 Route::get('/guide-books/open', [\App\Http\Controllers\GuideBookController::class, 'open'])->name('guide-books.open');
 Route::get('/guide-books/{guideBook}', [\App\Http\Controllers\GuideBookController::class, 'show'])->whereNumber('guideBook')->name('guide-books.show');
 Route::get('/guide-books/{guideBook}/file', [\App\Http\Controllers\GuideBookController::class, 'file'])->whereNumber('guideBook')->name('guide-books.file');
 Route::get('/guide-books-admin/{guideBook}/file', [\App\Http\Controllers\GuideBookController::class, 'preview'])->middleware('auth')->name('guide-books.preview');
+
+// Candidate-only maintenance; system users retain their existing routes and workflows.
+Route::prefix('candidate-maintenance')->name('candidate-maintenance.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\CandidateMaintenanceController::class, 'show'])->name('show');
+    Route::get('/status', [\App\Http\Controllers\CandidateMaintenanceController::class, 'status'])->name('status');
+    Route::get('/html', [\App\Http\Controllers\CandidateMaintenanceController::class, 'html'])->name('html');
+    Route::get('/preview', [\App\Http\Controllers\CandidateMaintenanceController::class, 'preview'])->middleware('auth')->name('preview');
+    Route::get('/preview-html', [\App\Http\Controllers\CandidateMaintenanceController::class, 'previewHtml'])->middleware('auth')->name('preview-html');
+});

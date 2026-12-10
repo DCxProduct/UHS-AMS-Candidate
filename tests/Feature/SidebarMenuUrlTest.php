@@ -103,7 +103,7 @@ class SidebarMenuUrlTest extends TestCase
         $this->actor('sidebar_reader_without_payment_permission');
         $this->get('/money-records')->assertForbidden();
         $user->update(['is_active' => false]);
-        $this->actingAs($user)->get('/overview-area')->assertRedirect('/login');
+        $this->actingAs($user)->get('/overview-area')->assertRedirect('/admin/login');
         $this->assertGuest();
     }
 

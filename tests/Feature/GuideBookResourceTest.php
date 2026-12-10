@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Policies\GuideBookPolicy;
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,6 +47,7 @@ class GuideBookResourceTest extends TestCase
         $user = User::query()->forceCreate(['registration_type' => 'admin', 'name' => 'Guide operator', 'username' => uniqid('guide'), 'email' => uniqid().'@example.test', 'date_of_birth' => '2000-01-01', 'password' => 'password', 'is_active' => true]);
         $user->assignRole($role);
         $this->actingAs($user, 'web');
+        session()->forget('password_hash_web');
     }
 
     private function data(): array
@@ -61,7 +61,7 @@ class GuideBookResourceTest extends TestCase
         $grants = DB::table('role_has_permissions')->get()->toArray();
         $entity = FilamentShield::getResources()[GuideBookResource::class];
         $this->assertEqualsCanonicalizing(
-            ['ViewAny:GuideBook', 'Update:GuideBook', 'Reset:GuideBook'],
+            ['ViewAny:GuideBook', 'Update:GuideBook'],
             array_keys(RoleResource::getResourcePermissionOptions($entity)),
         );
         $this->assertFalse((new GuideBookPolicy)->create(auth()->user()));
@@ -100,7 +100,7 @@ class GuideBookResourceTest extends TestCase
         $this->assertSame('image/png', Storage::disk('guide_books')->mimeType($guide->file_path));
         $this->assertSame('instructions.png', $guide->file_name);
         Storage::disk('guide_books')->assertExists($guide->file_path);
-        $this->get(route('guide-books.file', $guide))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get(route('system-guide-books.file', $guide))->assertOk()->assertHeader('Content-Type', 'image/png');
         Livewire::test(EditGuideBook::class, ['record' => $guide->id])
             ->assertActionDoesNotExist('view')->assertActionDoesNotExist('delete');
         $this->assertFalse(GuideBookResource::canDelete($guide));
@@ -139,79 +139,54 @@ class GuideBookResourceTest extends TestCase
         $this->assertDatabaseCount('system_guide_books', 1);
     }
 
-    public function test_reset_requires_its_own_permission_and_cannot_be_called_by_editors(): void
+    public function test_legacy_reset_permission_cannot_restore_the_reset_action_or_change_data(): void
     {
         $guide = $this->record();
-        $guide->update(['is_published' => true]);
         $before = $guide->fresh()->getAttributes();
-        $this->actor(['ViewAny', 'Update']);
-        $page = Livewire::test(EditGuideBook::class, ['record' => $guide->id]);
-        $action = TestAction::make('resetGuideBook');
-        $page->assertActionHidden($action);
-        $page->mountAction($action)->assertSet('mountedActions', []);
+        $this->actor(['ViewAny', 'Update', 'Reset']);
+        Livewire::test(EditGuideBook::class, ['record' => $guide->id])->assertActionDoesNotExist('resetGuideBook');
+        $this->assertFalse((new GuideBookPolicy)->reset(auth()->user(), $guide));
         $this->assertEquals($before, $guide->fresh()->getAttributes());
         Storage::disk('guide_books')->assertExists($guide->file_path);
-        $this->actor(['ViewAny', 'Reset']);
+    }
+
+    public function test_each_guide_has_its_own_update_and_read_page(): void
+    {
+        $system = $this->record();
+        $before = $system->fresh()->getAttributes();
+        $response = $this->get(GuideBookResource::getUrl('index', ['audience' => GuideBook::CANDIDATE]));
+        $candidate = GuideBook::query()->forAudience(GuideBook::CANDIDATE)->sole();
+        $response->assertRedirect(GuideBookResource::getUrl('edit', ['record' => $candidate]));
+        Livewire::test(EditGuideBook::class, ['record' => $candidate->id])
+            ->assertActionExists('systemGuideBook')->assertActionExists('candidateGuideBook')
+            ->fillForm([...$this->data(), 'title_en' => 'Candidate instructions', 'is_published' => true])
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertEquals($before, $system->fresh()->getAttributes());
+        $this->assertSame(GuideBook::CANDIDATE, $candidate->fresh()->audience);
+        $this->assertSame('Candidate instructions', $candidate->fresh()->title_en);
+        $this->get(route('guide-books.file', $candidate))->assertOk();
+        $this->get(route('system-guide-books.file', $candidate))->assertNotFound();
+        $this->actor(['ViewAny']);
+        $this->get(GuideBookResource::getUrl('index', ['audience' => GuideBook::CANDIDATE]))
+            ->assertRedirect(GuideBookResource::getUrl('view', ['record' => $candidate]));
+        Livewire::test(ViewGuideBook::class, ['record' => $candidate->id])
+            ->assertOk()->assertActionExists('systemGuideBook')->assertActionExists('candidateGuideBook')
+            ->assertActionHidden('edit');
+        Livewire::test(EditGuideBook::class, ['record' => $candidate->id])->assertForbidden();
+        $this->get(route('guide-books.preview', $candidate))->assertOk();
+        $this->get(GuideBookResource::getUrl('index', ['audience' => 'invalid']))->assertNotFound();
+        $this->assertDatabaseCount('system_guide_books', 2);
+    }
+
+    public function test_candidate_cannot_manage_or_preview_guides_even_with_guide_permissions(): void
+    {
+        $guide = $this->record();
+        $user = auth()->user();
+        $user->forceFill(['registration_type' => 'student'])->save();
+        $this->assertFalse(GuideBookResource::canViewAny());
+        Livewire::test(ManageGuideBook::class)->assertForbidden();
         Livewire::test(EditGuideBook::class, ['record' => $guide->id])->assertForbidden();
-    }
-
-    public function test_reset_is_only_persisted_after_a_successful_save(): void
-    {
-        $guide = $this->record();
-        $guide->update(['title_en' => 'Changed title', 'title_km' => 'ថ្មី', 'is_published' => true]);
-        $id = $guide->id;
-        $this->actor(['ViewAny', 'Update', 'Reset']);
-        $grants = DB::table('role_has_permissions')->get()->toArray();
-        $page = Livewire::test(EditGuideBook::class, ['record' => $id]);
-        $action = TestAction::make('resetGuideBook');
-        $before = $guide->fresh()->getAttributes();
-        $path = $guide->file_path;
-        $page->assertActionVisible($action)->callAction($action)
-            ->assertHasNoActionErrors()->assertNotified(__('guide_books.reset_pending'))
-            ->assertSet('guideResetPending', true)
-            ->assertSet('data.title_en', 'System User Guide')->assertSet('data.is_published', false);
-        $this->assertEquals($before, $guide->fresh()->getAttributes());
-        Storage::disk('guide_books')->assertExists($path);
-        $this->get(route('guide-books.file', $guide))->assertOk();
-        // Leaving without saving reloads the saved guide, not the pending reset.
-        Livewire::test(EditGuideBook::class, ['record' => $id])
-            ->assertSet('data.title_en', 'Changed title')->assertSet('guideResetPending', false);
-        $page->fillForm(['title_en' => ''])->call('save')->assertHasFormErrors(['title_en' => 'required']);
-        $this->assertEquals($before, $guide->fresh()->getAttributes());
-        Storage::disk('guide_books')->assertExists($path);
-        $page->fillForm(['title_en' => 'System User Guide'])->call('save')->assertHasNoFormErrors()
-            ->assertSet('guideResetPending', false);
-        $guide->refresh();
-        $this->assertSame($id, $guide->id);
-        $this->assertSame(GuideBook::defaultData(), $guide->only(array_keys(GuideBook::defaultData())));
-        $this->assertDatabaseCount('system_guide_books', 1);
-        $page->assertSet('data.title_en', 'System User Guide')->assertSet('data.is_published', false);
-        $this->get(route('guide-books.file', $guide))->assertNotFound();
-        $this->assertEquals($grants, DB::table('role_has_permissions')->get()->toArray());
-    }
-
-    public function test_pending_reset_cannot_be_saved_after_reset_permission_is_revoked(): void
-    {
-        $guide = $this->record();
-        $before = $guide->fresh()->getAttributes();
-        $this->actor(['ViewAny', 'Update', 'Reset']);
-        $page = Livewire::test(EditGuideBook::class, ['record' => $guide->id]);
-        $page->callAction(TestAction::make('resetGuideBook'));
-        $this->actor(['ViewAny', 'Update']);
-        $page->call('save')->assertForbidden();
-        $this->assertEquals($before, $guide->fresh()->getAttributes());
-        Storage::disk('guide_books')->assertExists($guide->file_path);
-    }
-
-    public function test_pending_reset_cannot_publish_without_a_guide_file(): void
-    {
-        $guide = $this->record();
-        $before = $guide->fresh()->getAttributes();
-        $this->actor(['ViewAny', 'Update', 'Reset']);
-        Livewire::test(EditGuideBook::class, ['record' => $guide->id])
-            ->callAction(TestAction::make('resetGuideBook'))
-            ->fillForm(['is_published' => true])->call('save')->assertHasFormErrors(['file_path' => 'required']);
-        $this->assertEquals($before, $guide->fresh()->getAttributes());
+        $this->get(route('guide-books.preview', $guide))->assertForbidden();
     }
 
     public function test_reset_permission_migration_is_scoped_and_idempotent(): void
@@ -253,7 +228,7 @@ class GuideBookResourceTest extends TestCase
         $this->get(GuideBookResource::getUrl('legacy-create'))->assertRedirect(GuideBookResource::getUrl('edit', ['record' => $guide]));
         Livewire::test(ManageGuideBook::class)->assertRedirect(GuideBookResource::getUrl('edit', ['record' => $guide]));
         $this->assertDatabaseCount('system_guide_books', 1);
-        $this->get(route('guide-books.file', $guide))->assertNotFound();
+        $this->get(route('system-guide-books.file', $guide))->assertNotFound();
     }
 
     public function test_default_setup_preserves_existing_guides_and_does_not_insert_duplicates(): void

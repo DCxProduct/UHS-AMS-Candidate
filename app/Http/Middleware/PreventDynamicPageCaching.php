@@ -12,7 +12,7 @@ class PreventDynamicPageCaching
     {
         $response = $next($request);
 
-        $isAuthPage = $request->is('login') || $request->is('register');
+        $isAuthPage = $request->is('login', 'admin/login', 'register');
         $isLivewireRequest = $request->hasHeader('X-Livewire');
 
         if ($isAuthPage || $isLivewireRequest) {
