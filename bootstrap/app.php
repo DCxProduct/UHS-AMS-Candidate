@@ -28,6 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
             before: AuthenticatesRequests::class,
             prepend: CheckUserActive::class,
         );
+        $middleware->prependToPriorityList(
+            before: AuthenticatesRequests::class,
+            prepend: \App\Http\Middleware\CheckCandidateMaintenance::class,
+        );
         $middleware->append(ResolveSidebarMenuUrl::class);
 
         $middleware->web(append: [
@@ -35,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
             CheckUserActive::class,
             SecurityHeaders::class,
             PreventDynamicPageCaching::class,
+            \App\Http\Middleware\CheckCandidateMaintenance::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

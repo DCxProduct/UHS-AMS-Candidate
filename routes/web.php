@@ -150,3 +150,12 @@ Route::get('/guide-books/open', [\App\Http\Controllers\GuideBookController::clas
 Route::get('/guide-books/{guideBook}', [\App\Http\Controllers\GuideBookController::class, 'show'])->whereNumber('guideBook')->name('guide-books.show');
 Route::get('/guide-books/{guideBook}/file', [\App\Http\Controllers\GuideBookController::class, 'file'])->whereNumber('guideBook')->name('guide-books.file');
 Route::get('/guide-books-admin/{guideBook}/file', [\App\Http\Controllers\GuideBookController::class, 'preview'])->middleware('auth')->name('guide-books.preview');
+
+// Candidate-only maintenance; system users retain their existing routes and workflows.
+Route::prefix('candidate-maintenance')->name('candidate-maintenance.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\CandidateMaintenanceController::class, 'show'])->name('show');
+    Route::get('/status', [\App\Http\Controllers\CandidateMaintenanceController::class, 'status'])->name('status');
+    Route::get('/html', [\App\Http\Controllers\CandidateMaintenanceController::class, 'html'])->name('html');
+    Route::get('/preview', [\App\Http\Controllers\CandidateMaintenanceController::class, 'preview'])->middleware('auth')->name('preview');
+    Route::get('/preview-html', [\App\Http\Controllers\CandidateMaintenanceController::class, 'previewHtml'])->middleware('auth')->name('preview-html');
+});

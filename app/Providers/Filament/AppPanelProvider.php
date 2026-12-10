@@ -187,6 +187,8 @@ class AppPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
 
+            ->middleware([\App\Http\Middleware\CheckCandidateMaintenance::class], isPersistent: true)
+
             ->authMiddleware([
                 CheckUserActive::class,
                 Authenticate::class,
