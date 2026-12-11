@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ClosingDateSchedule;
 use Chanthoeun\FilamentCustomForms\Models\CustomForm;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -221,22 +222,10 @@ class ClosingDate extends Model
         );
     }
 
-    /** Prefer a current opening with the furthest closing date, regardless of creation order. */
+    /** Combine enabled openings into one continuous period without changing stored records. */
     public static function resolveDeadline(Builder $query): ?self
     {
-        $today = today()->toDateString();
-
-        $open = (clone $query)
-            ->where('status', self::STATUS_OPEN)
-            ->where(fn (Builder $dates) => $dates->whereNull('start_date')->orWhereDate('start_date', '<=', $today))
-            ->where(fn (Builder $dates) => $dates->whereNull('end_date')->orWhereDate('end_date', '>=', $today))
-            ->orderByRaw('CASE WHEN end_date IS NULL THEN 0 ELSE 1 END')
-            ->orderByDesc('end_date')
-            ->orderByDesc('id')
-            ->first();
-
-        // Keep the existing closed, expired, and future-date behavior when no opening is current.
-        return $open ?? (clone $query)->latest('id')->first();
+        return ClosingDateSchedule::select((clone $query)->get());
     }
 
     public static function isCustomFormOpen(
@@ -255,10 +244,8 @@ class ClosingDate extends Model
         }
 
         return $deadline->status === self::STATUS_OPEN
-            && now()->toDateString()
-            >= $deadline->start_date?->toDateString()
-            && now()->toDateString()
-            <= $deadline->end_date?->toDateString();
+            && (! $deadline->start_date || now()->toDateString() >= $deadline->start_date->toDateString())
+            && (! $deadline->end_date || now()->toDateString() <= $deadline->end_date->toDateString());
     }
 
     public static function shouldShowCustomForm(
@@ -360,12 +347,9 @@ class ClosingDate extends Model
 
     public static function isApplicationOpen(string $slug): bool
     {
-        return self::query()
-            ->where('type', $slug)
-            ->where('status', 'open')
-            ->whereDate('start_date', '<=', now())
-            ->whereDate('end_date', '>=', now())
-            ->exists();
+        $deadline = self::resolveDeadline(self::query()->where('type', $slug));
+
+        return $deadline && ClosingDateSchedule::isOpenNow($deadline);
     }
 
     public function getStatusLabelAttribute(): string

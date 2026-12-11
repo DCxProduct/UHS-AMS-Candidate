@@ -84,6 +84,7 @@ class ClosingDatesTable
                 TextColumn::make('end_date')
                     ->label(__('closing_dates.end_date'))
                     ->date('d-M-Y')
+                    ->placeholder(__('closing_dates.no_end_date'))
                     ->searchable(query: fn (Builder $query, string $search): Builder => CaseInsensitiveSearch::applyDate($query, $query->getModel()->qualifyColumn('end_date'), $search)),
 
                 TextColumn::make('created_at')

@@ -29,6 +29,8 @@ return [
     'status' => 'Status',
     'start_date' => 'Start Date',
     'end_date' => 'End Date',
+    'end_date_optional_help' => 'Leave empty to keep the form open from its start date until you close it manually. Status must be Open.',
+    'no_end_date' => 'No end date',
     'created_at' => 'Created At',
     'updated_at' => 'Updated At',
 

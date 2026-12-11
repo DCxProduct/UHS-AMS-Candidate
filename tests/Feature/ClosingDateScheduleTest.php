@@ -152,20 +152,85 @@ class ClosingDateScheduleTest extends TestCase
         $this->assertDatabaseCount('closing_dates', 1);
     }
 
-    public function test_creating_a_same_day_schedule_still_requires_the_end_date(): void
+    public function test_creating_an_open_schedule_without_an_end_date_keeps_it_open_until_manually_closed(): void
     {
-        $degree = DegreeLevel::query()->create(['key' => 'same-day', 'label_en' => 'Same day degree', 'is_active' => true]);
-        $form = $this->form('Same day schedule');
+        $degree = DegreeLevel::query()->create(['key' => 'no-end', 'label_en' => 'No end date degree', 'is_active' => true]);
+        $form = $this->form('Ongoing schedule');
+        $type = ClosingDate::customFormTypeKey($form->id);
         $create = Livewire::test(CreateClosingDate::class)->fillForm([
-            'name' => 'One day intake', 'type' => [ClosingDate::customFormTypeKey($form->id)],
-            'degree_level_id' => $degree->id, 'status' => 'open', 'start_date' => '2026-11-11', 'end_date' => null,
-        ])->call('create')->assertHasFormErrors(['end_date' => 'required']);
+            'name' => 'Ongoing intake', 'type' => [$type],
+            'degree_level_id' => $degree->id, 'status' => 'open', 'start_date' => null, 'end_date' => null,
+        ])->call('create')->assertHasFormErrors(['start_date' => 'required']);
         $this->assertDatabaseCount('closing_dates', 0);
 
-        $create->fillForm(['end_date' => '2026-11-11'])->call('create')->assertHasNoFormErrors();
+        $create->fillForm(['start_date' => today()->toDateString()])->call('create')->assertHasNoFormErrors();
         $schedule = ClosingDate::query()->sole();
-        $this->assertSame('2026-11-11', $schedule->start_date->toDateString());
-        $this->assertSame('2026-11-11', $schedule->end_date->toDateString());
+        $this->assertSame('2026-11-01', $schedule->start_date->toDateString());
+        $this->assertNull($schedule->end_date);
+        $this->assertOpen($form, null);
+        $this->assertTrue(ClosingDate::isApplicationOpen($type));
+        $this->travelTo(Carbon::parse('2040-12-31 23:59:59'));
+        $this->assertOpen($form, null);
+        $this->assertTrue(ClosingDate::isApplicationOpen($type));
+        $this->assertSame('open', $schedule->fresh()->status);
+
+        $schedule->update(['status' => 'closed']);
+        $this->assertFalse(ClosingDate::isCustomFormOpen($form->id));
+        $this->assertFalse(ClosingDate::isApplicationOpen($type));
+        $this->assertFalse(ClosingDateWorkflow::checkByCustomFormId($form->id)['can_submit']);
+        $this->assertTrue(ClosingDate::shouldShowContact($form->id));
+    }
+
+    public function test_a_future_schedule_without_an_end_date_waits_until_its_start_date(): void
+    {
+        $form = $this->form('Future ongoing schedule');
+        $schedule = $this->schedule($form, '2026-11-05', null);
+        $this->assertSame(ClosingDateWorkflow::STATE_HIDDEN, ClosingDateWorkflow::checkByCustomFormId($form->id)['state']);
+        $this->assertFalse(ClosingDateWorkflow::checkByCustomFormId($form->id)['can_submit']);
+        $this->assertFalse(ClosingDate::isCustomFormOpen($form->id));
+        $this->assertFalse(ClosingDate::isApplicationOpen($schedule->type));
+
+        $this->travelTo(Carbon::parse('2026-11-05 00:00:00'));
+        $this->assertOpen($form, null);
+        $this->assertTrue(ClosingDate::isApplicationOpen($schedule->type));
+
+        $schedule->update(['status' => 'not_open']);
+        $this->assertFalse(ClosingDate::isCustomFormOpen($form->id));
+        $this->assertFalse(ClosingDate::isApplicationOpen($schedule->type));
+        $this->assertFalse(ClosingDateWorkflow::checkByCustomFormId($form->id)['can_submit']);
+    }
+
+    public function test_an_end_date_can_be_cleared_and_added_again_in_the_edit_form(): void
+    {
+        $degree = DegreeLevel::query()->create(['key' => 'edit-end', 'label_en' => 'Edit end date degree', 'is_active' => true]);
+        $form = $this->form('Editable ongoing schedule');
+        $schedule = $this->schedule($form, '2026-11-01', '2026-11-10');
+        $schedule->update(['degree_level_id' => $degree->id]);
+        Livewire::test(EditClosingDate::class, ['record' => $schedule->id])
+            ->fillForm(['end_date' => null])->call('save')->assertHasNoFormErrors();
+        $this->assertNull($schedule->fresh()->end_date);
+        $this->travelTo(Carbon::parse('2026-11-20 10:00:00'));
+        $this->assertOpen($form, null);
+
+        Livewire::test(EditClosingDate::class, ['record' => $schedule->id])
+            ->fillForm(['end_date' => '2026-11-21'])->call('save')->assertHasNoFormErrors();
+        $this->assertOpen($form, '21 Nov 2026');
+        $this->travelTo(Carbon::parse('2026-11-22 00:00:00'));
+        $this->assertFalse(ClosingDate::isCustomFormOpen($form->id));
+        $this->assertFalse(ClosingDateWorkflow::checkByCustomFormId($form->id)['can_submit']);
+    }
+
+    public function test_an_ongoing_open_schedule_takes_priority_over_a_dated_schedule_for_the_same_form(): void
+    {
+        $form = $this->form('Overlapping ongoing schedule');
+        $ongoing = $this->schedule($form, '2026-11-01', null);
+        $dated = $this->schedule($form, '2026-11-01', '2026-11-30');
+        $this->assertSame($ongoing->id, ClosingDate::getDeadlineByCustomFormId($form->id)?->id);
+        $this->assertOpen($form, null);
+
+        $ongoing->update(['status' => 'closed']);
+        $this->assertSame($dated->id, ClosingDate::getDeadlineByCustomFormId($form->id)?->id);
+        $this->assertOpen($form, '30 Nov 2026');
     }
 
     public function test_an_expired_schedule_can_be_followed_by_a_new_open_schedule_for_the_same_form(): void
@@ -196,22 +261,22 @@ class ClosingDateScheduleTest extends TestCase
     public static function competingNonCurrentSchedules(): array
     {
         return [
-            'future' => ['open', '2026-12-01', '2026-12-31'],
-            'manually closed' => ['closed', '2026-10-01', '2026-12-31'],
-            'not open' => ['not_open', '2026-10-01', '2026-12-31'],
-            'expired' => ['open', '2026-10-01', '2026-10-31'],
+            'future extends the period' => ['open', '2026-12-01', '2026-12-31', true, '31 Dec 2026'],
+            'manually closed' => ['closed', '2026-10-01', '2026-12-31', false, '15 Nov 2026'],
+            'not open' => ['not_open', '2026-10-01', '2026-12-31', false, '15 Nov 2026'],
+            'expired' => ['open', '2026-10-01', '2026-10-31', false, '15 Nov 2026'],
         ];
     }
 
     #[DataProvider('competingNonCurrentSchedules')]
-    public function test_a_current_open_schedule_is_not_masked_by_a_later_non_current_row(string $status, string $start, string $end): void
+    public function test_enabled_schedules_extend_the_period_while_disabled_records_do_not(string $status, string $start, string $end, bool $usesOther, string $expectedEnd): void
     {
         $form = $this->form('Active application');
         $active = $this->schedule($form, '2026-11-01', '2026-11-15');
-        $this->schedule($form, $start, $end, $status);
+        $other = $this->schedule($form, $start, $end, $status);
 
-        $this->assertSame($active->id, ClosingDate::getDeadlineByCustomFormId($form->id)?->id);
-        $this->assertOpen($form, '15 Nov 2026');
+        $this->assertSame(($usesOther ? $other : $active)->id, ClosingDate::getDeadlineByCustomFormId($form->id)?->id);
+        $this->assertOpen($form, $expectedEnd);
     }
 
     public function test_an_open_schedule_includes_its_entire_start_and_end_dates_then_closes_after_midnight(): void
@@ -230,7 +295,7 @@ class ClosingDateScheduleTest extends TestCase
         $this->assertFalse(ClosingDateWorkflow::checkByCustomFormId($form->id)['can_submit']);
     }
 
-    public function test_a_gap_between_schedules_keeps_the_latest_future_schedule_hidden_until_its_start_date(): void
+    public function test_an_explicitly_closed_old_record_does_not_bring_a_future_start_date_forward(): void
     {
         $form = $this->form('Gapped application');
         $this->schedule($form, '2026-10-01', '2026-10-31');
@@ -295,7 +360,38 @@ class ClosingDateScheduleTest extends TestCase
         $this->assertTrue(ClosingDateWorkflow::checkByCustomFormId($this->form('Unscheduled application')->id)['can_submit']);
     }
 
-    private function assertOpen(CustomForm $form, string $end): void
+    public function test_december_schedules_form_one_continuous_period_and_close_on_january_first(): void
+    {
+        $form = $this->form('Continuous December application');
+        $first = $this->schedule($form, '2026-12-01', '2026-12-20');
+        $last = $this->schedule($form, '2026-12-25', '2026-12-31');
+        $before = \Illuminate\Support\Facades\DB::table('closing_dates')->orderBy('id')->get()->toJson();
+        $type = ClosingDate::customFormTypeKey($form->id);
+        $this->travelTo(Carbon::parse('2026-11-30 23:59:59'));
+        $this->assertFalse(ClosingDateWorkflow::checkByCustomFormId($form->id)['can_submit']);
+        $this->assertSame('01 Dec 2026', ClosingDateWorkflow::checkByCustomFormId($form->id)['start_date']);
+
+        foreach (['2026-12-01 00:00:00', '2026-12-20 23:59:59', '2026-12-21 00:00:00', '2026-12-24 23:59:59', '2026-12-25 00:00:00', '2026-12-31 23:59:59'] as $time) {
+            $this->travelTo(Carbon::parse($time));
+            $this->assertOpen($form, '31 Dec 2026');
+            $this->assertTrue(ClosingDate::isApplicationOpen($type));
+            $this->assertSame('01 Dec 2026', ClosingDateWorkflow::checkByCustomFormId($form->id)['start_date']);
+            $effective = ClosingDate::getDeadlineByCustomFormId($form->id);
+            $this->assertSame($last->id, $effective->id);
+            $this->assertFalse($effective->isDirty());
+        }
+
+        $this->travelTo(Carbon::parse('2027-01-01 00:00:00'));
+        $this->assertFalse(ClosingDate::isApplicationOpen($type));
+        $this->assertFalse(ClosingDateWorkflow::checkByCustomFormId($form->id)['can_submit']);
+        $this->assertFalse(ClosingDate::isCustomFormOpen($form->id));
+        $this->assertTrue(ClosingDate::isCustomFormClosed($form->id));
+        $this->assertSame($before, \Illuminate\Support\Facades\DB::table('closing_dates')->orderBy('id')->get()->toJson());
+        $this->assertSame('2026-12-25', $last->fresh()->start_date->toDateString());
+        $this->assertSame('2026-12-20', $first->fresh()->end_date->toDateString());
+    }
+
+    private function assertOpen(CustomForm $form, ?string $end): void
     {
         $state = ClosingDateWorkflow::checkByCustomFormId($form->id);
         $this->assertSame(ClosingDateWorkflow::STATE_OPEN, $state['state']);
@@ -314,7 +410,7 @@ class ClosingDateScheduleTest extends TestCase
         return CustomForm::query()->create(['name' => $name, 'slug' => $slug ?? 'schedule-'.uniqid(), 'is_active' => true]);
     }
 
-    private function schedule(CustomForm $form, string $start, string $end, string $status = 'open'): ClosingDate
+    private function schedule(CustomForm $form, string $start, ?string $end, string $status = 'open'): ClosingDate
     {
         return ClosingDate::query()->create([
             'name' => 'Intake '.uniqid(), 'type' => ClosingDate::customFormTypeKey($form->id),
