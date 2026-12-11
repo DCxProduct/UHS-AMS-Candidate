@@ -160,13 +160,13 @@ class ClosingDateForm
                         DatePickerKeyboardInput::applyMonthName(
                             DatePicker::make('end_date')
                                 ->label(__('closing_dates.end_date'))
+                                ->helperText(__('closing_dates.end_date_optional_help'))
                                 ->native(false)
                         )
                             ->format('Y-m-d')
-                            ->required()
                             ->live()
                             ->rules([
-                                'required',
+                                'nullable',
                                 'date',
                                 fn (Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get): void {
                                     $startDate = $get('start_date');
@@ -181,7 +181,6 @@ class ClosingDateForm
                                 },
                             ])
                             ->validationMessages([
-                                'required' => __('closing_dates.end_date_required'),
                                 'date' => __('closing_dates.end_date_valid'),
                             ])
                             ->columnSpan(1),
