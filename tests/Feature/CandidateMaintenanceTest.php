@@ -156,6 +156,24 @@ class CandidateMaintenanceTest extends TestCase
         $this->get('/dashboard')->assertOk();
     }
 
+    public function test_an_open_candidate_page_receives_the_maintenance_destination_when_polling_after_enable(): void
+    {
+        $candidate = $this->account('student');
+        $before = $candidate->getRawOriginal();
+        $this->actingAs($candidate);
+        $snapshot = $this->snapshot('/dashboard');
+        $this->get('/dashboard')->assertOk()->assertSee('candidateMaintenanceRedirectRegistered', false);
+
+        $this->setting(['reopens_at' => null]);
+        $this->update([$this->componentPayload($snapshot)])
+            ->assertStatus(503)
+            ->assertJsonPath('maintenance', true)
+            ->assertJsonPath('url', route('candidate-maintenance.show'));
+
+        $this->assertSame($before, $candidate->fresh()->getRawOriginal());
+        $this->assertAuthenticatedAs($candidate);
+    }
+
     public function test_staff_login_rejects_candidate_credentials_and_wrong_passwords_during_maintenance(): void
     {
         $candidate = $this->account('student');

@@ -119,6 +119,11 @@ class AppPanelProvider extends PanelProvider
                 fn (): View => view('filament.components.sidebar-resizer'),
             )
 
+            ->renderHook(
+                PanelsRenderHook::SCRIPTS_AFTER,
+                fn (): View => view('filament.components.maintenance-redirect'),
+            )
+
             ->colors([
                 'primary' => Color::Blue,
             ])
