@@ -509,6 +509,16 @@ class PaymentsTable
                             ->label(__('payments.table.received_by'))
                             ->placeholder(__('payments.placeholders.received_by'))
                             ->options(fn (HasTable $livewire): array => self::dynamicReceiverOptions(TableFilterOptions::query($livewire, 'payment_filters', 'received_by')))
+                            ->getOptionLabelUsing(function (mixed $value): ?string {
+                                if (blank($value)) {
+                                    return null;
+                                }
+
+                                // The selected cashier may have no payments matching the other filters.
+                                $receiver = User::query()->find($value, ['id', 'name', 'username']);
+
+                                return (string) ($receiver?->name ?: $receiver?->username ?: '-');
+                            })
                             ->default(fn (): ?string => auth()->check() ? (string) auth()->id() : null)
                             ->native(false)
                             ->searchable()

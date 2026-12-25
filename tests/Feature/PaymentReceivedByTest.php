@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Support\LocalizedDate;
 use App\Support\TablePdfExporter;
+use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
@@ -116,6 +117,54 @@ class PaymentReceivedByTest extends TestCase
                 ->assertCanSeeTableRecords([$mine, $theirs])
                 ->assertTableColumnSummarySet('amount_usd', 'amount_usd_total', 15);
         }
+    }
+
+    public function test_default_cashier_displays_their_name_without_any_payments(): void
+    {
+        $this->actingAs($this->officerA);
+
+        $component = Livewire::test(ListPayments::class)
+            ->assertSet('tableFilters.payment_filters.received_by', (string) $this->officerA->id)
+            ->assertCountTableRecords(0);
+        $select = $component->instance()->getTableFiltersForm()->getComponentByStatePath('payment_filters.received_by');
+
+        $this->assertInstanceOf(Select::class, $select);
+        $this->assertSame([], $select->getOptions());
+        $this->assertSame('Officer A', $select->getOptionLabel());
+    }
+
+    public function test_selected_cashier_keeps_their_name_when_other_filters_exclude_their_payments(): void
+    {
+        [$mine, $theirs] = $this->paymentsByBothOfficers();
+        $this->actingAs($this->officerA);
+
+        $component = Livewire::test(ListPayments::class)
+            ->set('tableFilters.payment_filters.received_by', (string) $this->officerB->id)
+            ->assertCanSeeTableRecords([$theirs])
+            ->assertCanNotSeeTableRecords([$mine]);
+
+        foreach ([
+            ['tableFilters.payment_filters.receipt_number', $mine->receipt_number],
+            ['tableSearch', 'no-matching-payment-12345'],
+            ['tableFilters.payment_filters.from_date', today()->subDay()->toDateString()],
+        ] as [$path, $value]) {
+            $component->set($path, $value);
+            if (str_ends_with($path, 'from_date')) {
+                $component->set('tableFilters.payment_filters.to_date', $value);
+            }
+            $component->assertCountTableRecords(0);
+            $select = $component->instance()->getTableFiltersForm()->getComponentByStatePath('payment_filters.received_by');
+            $this->assertArrayNotHasKey($this->officerB->id, $select->getOptions());
+            $this->assertSame('Officer B', $select->getOptionLabel());
+            $component->set($path, null);
+        }
+
+        $component->set('tableFilters.payment_filters.from_date', today()->toDateString())
+            ->set('tableFilters.payment_filters.to_date', today()->toDateString())
+            ->set('tableFilters.payment_filters.received_by', null)
+            ->assertCanSeeTableRecords([$mine, $theirs]);
+        $select = $component->instance()->getTableFiltersForm()->getComponentByStatePath('payment_filters.received_by');
+        $this->assertNull($select->getOptionLabel());
     }
 
     public function test_the_export_has_a_cashier_column(): void
