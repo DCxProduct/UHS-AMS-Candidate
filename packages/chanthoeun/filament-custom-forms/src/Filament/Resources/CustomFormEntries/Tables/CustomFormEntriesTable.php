@@ -1981,6 +1981,10 @@ class CustomFormEntriesTable
     {
         $status = self::entryStatus($record);
 
+        if (! self::currentPanelIsAdmin() && $status === 'pending') {
+            return true;
+        }
+
         return in_array($status, [
             'passed',
             'accepted',
