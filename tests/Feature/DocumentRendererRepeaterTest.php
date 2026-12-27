@@ -113,6 +113,44 @@ class DocumentRendererRepeaterTest extends TestCase
         $this->assertStringNotContainsString('thailand', $html);
     }
 
+    public static function largerHistoryRows(): array
+    {
+        return [
+            'four plain rows' => [4, false],
+            'four wrapped rows' => [4, true],
+            'eight plain rows' => [8, false],
+            'eight wrapped rows' => [8, true],
+        ];
+    }
+
+    #[DataProvider('largerHistoryRows')]
+    public function test_pdf_content_includes_every_sibling_education_and_work_entry(int $count, bool $wrapped): void
+    {
+        $siblings = $this->field('siblings', 'repeater');
+        $this->field('sibling_name', 'text_input', $siblings);
+        $data = [];
+        $content = '';
+        $expected = [];
+
+        foreach (['siblings' => 'sibling_name', 'educations' => 'educational_institution', 'cv_work_history' => 'cv_organization'] as $name => $field) {
+            $content .= '<table id="'.$name.'"><thead><tr><th>'.$name.'</th></tr></thead><tbody>'
+                .'<!-- {{#foreach data.'.$name.' as item}} --><tr><td>{{item.'.$field.'}}</td></tr><!-- {{/foreach}} -->'
+                .'</tbody></table>';
+            for ($index = 1; $index <= $count; $index++) {
+                $row = [$field => $name.' entry '.$index];
+                $data[$name]['row-'.$index] = $wrapped ? ['data' => $row] : $row;
+                $expected[$name][] = [$row[$field]];
+            }
+        }
+
+        $entry = new CustomFormEntry(['custom_form_id' => $this->form->id, 'data' => $data]);
+        $html = $this->render($content, $entry);
+        foreach ($expected as $name => $rows) {
+            $this->assertSame($rows, $this->tableRows($this->xpath($html), $name));
+        }
+        $this->assertStringNotContainsString('{{', $html);
+    }
+
     public function test_tiny_mce_page_break_markers_are_converted_for_mpdf(): void
     {
         $html = $this->render(

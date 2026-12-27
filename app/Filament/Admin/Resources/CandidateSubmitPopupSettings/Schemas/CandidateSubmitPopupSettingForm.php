@@ -11,6 +11,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Validation\Rule;
 
 class CandidateSubmitPopupSettingForm
 {
@@ -21,8 +22,9 @@ class CandidateSubmitPopupSettingForm
             ->components([
                 Section::make(__('candidate_submit_popup_settings.sections.popup_content'))
                     ->schema([
-                        Select::make('custom_form_id')
+                        Select::make('custom_form_ids')
                             ->label(__('candidate_submit_popup_settings.fields.form'))
+                            ->helperText(__('candidate_submit_popup_settings.forms_help'))
                             ->options(fn (): array => CustomForm::query()
                                 ->whereNotIn('id', CandidateSubmitPopupSetting::query()
                                     ->whereNotNull('custom_form_id')
@@ -34,9 +36,18 @@ class CandidateSubmitPopupSettingForm
                                     $form->getKey() => $form->display_name ?: $form->name,
                                 ])
                                 ->all())
+                            ->multiple()
                             ->searchable()
+                            ->preload()
                             ->required(fn (string $operation): bool => $operation === 'create')
-                            ->unique(ignoreRecord: true)
+                            ->rules(['array'])
+                            ->nestedRecursiveRules([
+                                'integer',
+                                'distinct',
+                                Rule::exists('custom_forms', 'id')->whereNull('deleted_at'),
+                                Rule::unique('candidate_submit_popup_settings', 'custom_form_id'),
+                            ])
+                            ->dehydrated(fn (string $operation): bool => $operation === 'create')
                             ->visible(fn (string $operation): bool => $operation === 'create'),
                         Grid::make([
                             'default' => 1,

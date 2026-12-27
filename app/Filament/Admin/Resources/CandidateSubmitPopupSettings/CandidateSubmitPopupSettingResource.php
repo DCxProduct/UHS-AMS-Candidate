@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\CandidateSubmitPopupSettings;
 
+use App\Filament\Admin\Resources\CandidateSubmitPopupSettings\Actions\EditPopupSettingsBulkAction;
 use App\Filament\Admin\Resources\CandidateSubmitPopupSettings\Pages\CreateCandidateSubmitPopupSetting;
 use App\Filament\Admin\Resources\CandidateSubmitPopupSettings\Pages\EditCandidateSubmitPopupSetting;
 use App\Filament\Admin\Resources\CandidateSubmitPopupSettings\Pages\ListCandidateSubmitPopupSettings;
@@ -86,6 +87,9 @@ class CandidateSubmitPopupSettingResource extends Resource
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make(),
+            ])
+            ->toolbarActions([
+                EditPopupSettingsBulkAction::make(),
             ]);
     }
 

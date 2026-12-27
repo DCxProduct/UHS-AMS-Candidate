@@ -7,6 +7,12 @@ return [
     'edit_title' => 'Submit Popup — :form',
     'create_title' => 'Create Submit Popup',
     'default_form' => 'Default fallback',
+    'forms_help' => 'Select one or more forms to create the same popup content for each form.',
+    'created_multiple' => 'Created popup settings for :count forms.',
+    'bulk_edit' => 'Edit selected popups',
+    'bulk_edit_description' => 'The values below start from :form. Saving applies all popup content and the active status to all :count selected forms.',
+    'save_selected' => 'Save for selected forms',
+    'updated_multiple' => 'Updated popup settings for :count forms.',
     'sections' => [
         'popup_content' => 'Popup Content',
     ],

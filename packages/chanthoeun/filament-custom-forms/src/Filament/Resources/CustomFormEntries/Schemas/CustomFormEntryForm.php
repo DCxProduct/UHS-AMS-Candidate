@@ -285,8 +285,7 @@ class CustomFormEntryForm
                         );
                 }
 
-                $maxItems = $options['max_items']
-                    ?? ($isProfileForm ? null : 3);
+                $maxItems = $options['max_items'] ?? null;
 
                 if (is_numeric($maxItems) && (int) $maxItems > 0) {
                     $component->maxItems((int) $maxItems);
@@ -299,6 +298,8 @@ class CustomFormEntryForm
                 if ($fieldModel->required) {
                     $component->required();
                     self::applyRequiredValidationMessage($component, $rawLabel);
+                } elseif (! $isProfileForm && in_array($name, ['siblings', 'educations', 'cv_work_history'], true)) {
+                    $component->nullable()->defaultItems(0);
                 }
 
                 self::lockComponent($component, $isLocked);
