@@ -4,12 +4,16 @@ namespace Tests\Feature;
 
 use App\Filament\Admin\Resources\AuditLogs\AuditLogResource;
 use App\Filament\Admin\Resources\AuditLogs\Pages\ListAuditLogs;
+use App\Filament\Admin\Resources\AuditLogs\Widgets\AuditLogBackupHistory;
 use App\Models\AuditLog;
+use App\Models\AuditLogBackupOperation;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\AuditLogBackupService;
 use App\Support\StaffRoles;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -138,6 +142,97 @@ class AuditLogsClearDataTest extends TestCase
         $this->assertFalse($viewer->can('ClearData:AuditLog'));
         $this->assertSame($before, $log->fresh()->getAttributes());
         $this->assertDatabaseCount('audit_logs', 1);
+    }
+
+    public function test_audit_log_backup_and_restore_are_available_below_the_table(): void
+    {
+        $missing = $this->audit('Payments', 'created');
+        $existing = $this->audit('Custom Forms', 'updated');
+        $original = $missing->fresh()->getAttributes();
+        $auditPage = Livewire::test(ListAuditLogs::class)
+            ->assertSeeInOrder(['Payments', 'Backup & Restore History'])
+            ->assertSee('No backup or restore history to display.');
+
+        $history = Livewire::test(AuditLogBackupHistory::class)
+            ->assertSee('Date and time')
+            ->assertSee('Encryption')
+            ->assertTableActionVisible('backupAuditLogs')
+            ->callTableAction('backupAuditLogs')
+            ->assertNotified('Audit log backup saved');
+
+        $backup = AuditLogBackupOperation::query()->sole();
+        $payload = DB::table('audit_log_backup_chunks')->where('backup_id', $backup->id)->sole()->payload;
+        $this->assertStringNotContainsString('Original audit evidence', $payload);
+        $this->assertSame(strlen($payload), $backup->size_bytes);
+        $this->assertSame(2, $backup->record_count);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'backed_up', 'actor_id' => auth()->id()]);
+
+        $auditPage->filterTable('audit_log_filters', ['module' => 'Payments'])
+            ->callAction('clearAuditLogs')
+            ->assertCanNotSeeTableRecords([$missing]);
+
+        $existing->update(['description' => 'Current audit evidence']);
+        $newer = $this->audit('Custom Forms', 'created');
+        $history->assertCanSeeTableRecords([$backup])
+            ->assertTableActionVisible('restoreAuditLogs', $backup)
+            ->callTableAction('restoreAuditLogs', $backup)
+            ->assertNotified('Audit log restore completed')
+            ->assertDispatchedTo(ListAuditLogs::class, 'audit-logs-changed');
+
+        $auditPage->dispatch('audit-logs-changed')->assertCanSeeTableRecords([$missing]);
+        $this->assertSame($original, $missing->fresh()->getAttributes());
+        $this->assertSame('Current audit evidence', $existing->fresh()->description);
+        $this->assertNotNull($newer->fresh());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'restored', 'actor_id' => auth()->id()]);
+
+        $restore = AuditLogBackupOperation::query()->where('type', 'restore')->sole();
+        $this->assertSame($backup->id, $restore->backup_id);
+        $this->assertSame(1, $restore->record_count);
+        $history->assertTableActionHidden('restoreAuditLogs', $restore)
+            ->callTableAction('restoreAuditLogs', $backup);
+        $this->assertDatabaseHas('audit_log_backup_operations', [
+            'backup_id' => $backup->id, 'type' => 'restore', 'status' => 'completed', 'record_count' => 0,
+        ]);
+    }
+
+    public function test_restore_rolls_back_all_entries_if_the_backup_is_incomplete(): void
+    {
+        for ($i = 0; $i < 51; $i++) {
+            $this->audit('Payments', 'created');
+        }
+
+        $service = app(AuditLogBackupService::class);
+        $backup = $service->backup();
+        DB::table('audit_logs')->where('module', 'Payments')->delete();
+        $chunks = DB::table('audit_log_backup_chunks')->where('backup_id', $backup->id);
+        $chunks->where('id', (clone $chunks)->max('id'))->delete();
+
+        Livewire::test(AuditLogBackupHistory::class)
+            ->callTableAction('restoreAuditLogs', $backup)
+            ->assertNotified('Audit log restore failed');
+
+        $this->assertDatabaseMissing('audit_logs', ['module' => 'Payments']);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'restored']);
+        $this->assertDatabaseHas('audit_log_backup_operations', [
+            'backup_id' => $backup->id, 'type' => 'restore', 'status' => 'failed',
+        ]);
+    }
+
+    public function test_audit_viewers_can_see_backup_history_without_permission_to_manage_backups(): void
+    {
+        $backup = app(AuditLogBackupService::class)->backup();
+        $this->actingAs($this->staff(canClear: false));
+
+        Livewire::test(AuditLogBackupHistory::class)
+            ->assertCanSeeTableRecords([$backup])
+            ->assertTableActionHidden('backupAuditLogs')
+            ->assertTableActionHidden('restoreAuditLogs', $backup)
+            ->call('mountAction', 'backupAuditLogs', [], ['table' => true])
+            ->assertSet('mountedActions', [])
+            ->call('mountAction', 'restoreAuditLogs', [], ['table' => true, 'recordKey' => (string) $backup->id])
+            ->assertSet('mountedActions', []);
+
+        $this->assertDatabaseCount('audit_log_backup_operations', 1);
     }
 
     private function audit(string $module, string $action, string $actorRole = 'registrar'): AuditLog
