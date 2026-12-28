@@ -13,7 +13,7 @@ class SystemUserAdminProtectionTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_role_system_user_cannot_be_updated(): void
+    public function test_main_admin_is_protected_but_other_admin_accounts_can_be_updated(): void
     {
         $authUser = User::query()->create([
             'name' => 'Staff Manager',
@@ -27,11 +27,13 @@ class SystemUserAdminProtectionTest extends TestCase
         Permission::findOrCreate('Update:SystemUser', 'web');
         $authUser->givePermissionTo('Update:SystemUser');
 
-        $adminAccount = new SystemUser(['roles' => ['admin']]);
+        $adminAccount = new SystemUser(['username' => 'admin', 'roles' => ['admin']]);
+        $otherAdminAccount = new SystemUser(['username' => 'other-admin', 'roles' => ['admin']]);
         $regularAccount = new SystemUser(['roles' => ['registrar']]);
         $policy = new SystemUserPolicy;
 
         $this->assertFalse($policy->update($authUser, $adminAccount));
+        $this->assertTrue($policy->update($authUser, $otherAdminAccount));
         $this->assertTrue($policy->update($authUser, $regularAccount));
     }
 }

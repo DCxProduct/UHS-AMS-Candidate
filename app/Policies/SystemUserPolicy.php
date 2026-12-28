@@ -27,7 +27,7 @@ class SystemUserPolicy
 
     public function update(AuthUser $authUser, SystemUser $systemUser): bool
     {
-        return ! $systemUser->hasJsonRole('admin')
+        return ! $systemUser->isProtectedAdminAccount()
             && $authUser->can('Update:SystemUser');
     }
 

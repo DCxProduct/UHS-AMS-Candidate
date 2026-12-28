@@ -103,7 +103,9 @@ class EditSystemUser extends EditRecord
             : preg_replace('/[^0-9]/', '', (string) $data['phone']);
 
         $data['permissions'] = null;
-        $data['is_active'] = (bool) ($data['is_active'] ?? true);
+        $data['is_active'] = ($this->record->is(auth()->user()) || $this->record->findLinkedLoginUser()?->is(auth()->user()))
+            ? (bool) $this->record->is_active
+            : (bool) ($data['is_active'] ?? true);
 
         return $data;
     }

@@ -37,6 +37,10 @@ class FilamentActionPermissions
     public static function resourceActions(): array
     {
         return [
+            SystemUserResource::class => [
+                'import_excel',
+                'download_excel',
+            ],
             \App\Filament\Admin\Resources\CandidateMaintenanceSettings\CandidateMaintenanceSettingResource::class => ['view_any', 'update'],
             \App\Filament\Admin\Resources\GuideBooks\GuideBookResource::class => ['view_any', 'update'],
             SidebarMenuResource::class => [
@@ -290,6 +294,7 @@ class FilamentActionPermissions
                     'View:NewStudentAccount', 'Delete:NewStudentAccount', 'DeleteAny:NewStudentAccount',
                     'RestoreDeletedAccount:NewStudentAccount', 'ArchiveAccount:NewStudentAccount', 'RestoreAccount:NewStudentAccount',
                     'View:SidebarMenu', 'DeleteAny:SidebarMenu',
+                    'ActivateAccount:SystemUser', 'DeactivateAccount:SystemUser',
                 ])->get() as $permission) {
                 $permission->delete();
             }
@@ -369,6 +374,8 @@ class FilamentActionPermissions
                 'create',
                 'update',
                 'delete',
+                'import_excel',
+                'download_excel',
             ],
             CandidateListResource::class => [
                 'viewAny',

@@ -139,6 +139,8 @@ class SystemUserForm
 
                                 Toggle::make('is_active')
                                     ->label(__('system_users.fields.is_active'))
+                                    ->disabled(fn (?SystemUser $record): bool => $record !== null
+                                        && ($record->is(auth()->user()) || $record->findLinkedLoginUser()?->is(auth()->user())))
                                     ->default(true)
                                     ->required(),
                             ]),

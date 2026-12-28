@@ -33,6 +33,8 @@ return [
         'email_verified_at' => 'Verified At',
         'created_at' => 'Created At',
         'updated_at' => 'Updated At',
+        'last_login_at' => 'Last Login',
+        'never_logged_in' => 'Never logged in',
     ],
 
     'placeholders' => [
@@ -81,6 +83,9 @@ return [
         'actions' => 'Actions',
         'activate' => 'Activate Account',
         'deactivate' => 'Deactivate Account',
+        'import_excel' => 'Import Excel',
+        'export_excel' => 'Export Excel',
+        'download_template' => 'Import Template',
     ],
 
     'filters' => [
@@ -91,6 +96,16 @@ return [
     'notifications' => [
         'activated' => 'Account activated successfully.',
         'deactivated' => 'Account deactivated successfully.',
+        'imported' => ':count accounts imported successfully.',
+    ],
+
+    'import' => [
+        'file' => 'Excel (.xlsx) or CSV file',
+        'help' => 'Download the template and fill in the System Users sheet. Phone is required (9–10 digits; keep the leading zero). Use an existing role key from the Roles sheet. Password must have at least 8 characters. Set is_active to 1 (active) or 0 (inactive); blank defaults to active. Import creates new staff accounts only. Existing emails or phone numbers are rejected. If any row fails, nothing is imported. Exported passwords are always blank.',
+        'headers' => 'Use the column headings from the System Users import template.',
+        'empty' => 'The file contains no accounts to import.',
+        'row_error' => 'Row :row: :message',
+        'duplicate' => 'The email or phone number already belongs to an account, including archived accounts or another row in this file.',
     ],
 
     'role_menu' => [

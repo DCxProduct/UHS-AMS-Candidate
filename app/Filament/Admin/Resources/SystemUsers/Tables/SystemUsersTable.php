@@ -10,14 +10,12 @@ use App\Support\CaseInsensitiveSearch;
 use App\Support\FilamentActionPermissions;
 use App\Support\LocalizedDate;
 use App\Support\LocalizedNumber;
-use App\Support\NotificationLanguage;
 use App\Support\TableFilterOptions;
 use App\Support\UserTypeOptions;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
@@ -135,14 +133,22 @@ class SystemUsersTable
                     ->alignCenter()
                     ->sortable(),
 
+                TextColumn::make('last_login_at')
+                    ->label(__('system_users.fields.last_login_at'))
+                    ->dateTime('d-M-Y g:i A')
+                    ->placeholder(__('system_users.fields.never_logged_in'))
+                    ->sortable(),
+
                 TextColumn::make('created_at')
                     ->label(__('system_users.fields.created_at'))
+                    ->hidden()
                     ->formatStateUsing(fn ($state): string => LocalizedDate::dayMonthYear($state))
                     ->searchable(query: fn (Builder $query, string $search): Builder => CaseInsensitiveSearch::applyDate($query, $query->getModel()->qualifyColumn('created_at'), $search))
                     ->sortable(),
 
                 TextColumn::make('updated_at')
                     ->label(__('system_users.fields.updated_at'))
+                    ->hidden()
                     ->formatStateUsing(fn ($state): string => LocalizedDate::dayMonthYear($state))
                     ->searchable(query: fn (Builder $query, string $search): Builder => CaseInsensitiveSearch::applyDate($query, $query->getModel()->qualifyColumn('updated_at'), $search))
                     ->sortable(),
@@ -187,51 +193,14 @@ class SystemUsersTable
             ->filtersFormColumns(4)
             ->deferFilters(false)
             ->filtersApplyAction(fn (Action $action): Action => $action->hidden())
+            ->selectable(fn (): bool => FilamentActionPermissions::canForResource(SystemUserResource::class, 'download_excel'))
             ->recordActions([
                 ActionGroup::make([
                     EditAction::make()
                         ->label(__('system_users.actions.edit'))
                         ->icon('heroicon-o-pencil-square')
                         ->color('warning')
-                        ->visible(fn (SystemUser $record): bool => ! $record->hasJsonRole('admin')),
-
-                    Action::make('activate_account')
-                        ->label(__('system_users.actions.activate'))
-                        ->icon('heroicon-o-check-circle')
-                        ->color('success')
-                        ->requiresConfirmation()
-                        ->visible(fn ($record): bool => FilamentActionPermissions::canForResource(SystemUserResource::class, 'activate_account')
-                            && ! (bool) $record->is_active)
-                        ->action(function ($record): void {
-                            FilamentActionPermissions::abortUnlessCanForResource(SystemUserResource::class, 'activate_account');
-
-                            $record->activateAccount();
-
-                            Notification::make()
-                                ->title(NotificationLanguage::trans('system_users.notifications.activated'))
-                                ->success()
-                                ->send();
-                        }),
-
-                    Action::make('deactivate_account')
-                        ->label(__('system_users.actions.deactivate'))
-                        ->icon('heroicon-o-x-circle')
-                        ->color('danger')
-                        ->requiresConfirmation()
-                        ->visible(fn ($record): bool => FilamentActionPermissions::canForResource(SystemUserResource::class, 'deactivate_account')
-                            && ! $record->hasJsonRole('admin')
-                            && (bool) $record->is_active)
-                        ->action(function ($record): void {
-                            abort_if($record->hasJsonRole('admin'), 403);
-                            FilamentActionPermissions::abortUnlessCanForResource(SystemUserResource::class, 'deactivate_account');
-
-                            $record->deactivateAccount();
-
-                            Notification::make()
-                                ->title(NotificationLanguage::trans('system_users.notifications.deactivated'))
-                                ->success()
-                                ->send();
-                        }),
+                        ->visible(fn (SystemUser $record): bool => SystemUserResource::canEdit($record)),
 
                     DeleteAction::make()
                         ->label(__('system_users.actions.delete'))

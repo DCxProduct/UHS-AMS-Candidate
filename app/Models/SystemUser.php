@@ -341,10 +341,6 @@ class SystemUser extends Authenticatable implements CanResetPasswordContract, Fi
                     ->values()
                     ->all();
 
-                if ($roles === []) {
-                    $roles = ['admin'];
-                }
-
                 $permissions = $loginUser->getDirectPermissions()
                     ->pluck('name')
                     ->filter(fn (string $permission): bool => filled($permission))

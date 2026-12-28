@@ -212,6 +212,18 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Event::listen(Login::class, function (Login $event): void {
+            if ($event->user instanceof SystemUser) {
+                $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
+            } elseif ($event->user instanceof User && $event->user->registration_type === 'admin') {
+                $identifiers = array_filter($event->user->only(['username', 'email', 'phone']), fn ($value): bool => filled($value));
+                if ($identifiers !== []) {
+                    SystemUser::query()->where(function ($query) use ($identifiers): void {
+                        foreach ($identifiers as $column => $value) {
+                            $query->orWhere($column, $value);
+                        }
+                    })->update(['last_login_at' => now()]);
+                }
+            }
             if ($event->user instanceof User && Schema::hasColumn('users', 'last_login_at')) {
                 $event->user->forceFill([
                     'last_login_at' => now(),
