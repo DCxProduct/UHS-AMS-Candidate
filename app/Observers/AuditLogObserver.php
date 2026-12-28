@@ -3,11 +3,17 @@
 namespace App\Observers;
 
 use App\Support\AuditLogger;
+use App\Support\AuditRelationshipChanges;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AuditLogObserver
 {
+    public function saving(Model $model): void
+    {
+        AuditRelationshipChanges::capture($model);
+    }
+
     public function created(Model $model): void
     {
         AuditLogger::logModelEvent('created', $model, [], $model->getAttributes());
@@ -16,7 +22,7 @@ class AuditLogObserver
     public function updated(Model $model): void
     {
         $changes = collect($model->getChanges())
-            ->except(['updated_at'])
+            ->except(['updated_at', 'last_login_at', 'remember_token'])
             ->all();
 
         if ($changes === []) {
@@ -26,7 +32,8 @@ class AuditLogObserver
         $oldValues = [];
 
         foreach (array_keys($changes) as $key) {
-            $oldValues[$key] = $model->getOriginal($key);
+            // Read raw values so auditing never decrypts an unavailable/rotated secret.
+            $oldValues[$key] = $model->getRawOriginal($key);
         }
 
         AuditLogger::logModelEvent('updated', $model, $oldValues, $changes);

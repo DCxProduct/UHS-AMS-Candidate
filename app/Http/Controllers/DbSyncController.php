@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Filament\Pages\Sync;
 use App\Services\DbSyncApiService;
+use App\Support\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -41,6 +42,14 @@ class DbSyncController extends Controller
                 'data' => null,
                 'errors' => [],
             ], 500);
+        }
+
+        if ($result['success']) {
+            AuditLogger::log(
+                action: 'synced',
+                description: 'Completed database sync',
+                metadata: ['module' => 'Sync', 'dry_run' => $validated['dry_run'] ?? false, 'full_resync' => $validated['full_resync'] ?? false],
+            );
         }
 
         return response()->json([

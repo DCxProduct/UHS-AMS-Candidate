@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Admin\Resources\SystemUsers\Pages\EditSystemUser;
 use App\Filament\Admin\Resources\SystemUsers\Pages\ListSystemUsers;
+use App\Models\AuditLog;
 use App\Models\Role;
 use App\Models\SystemUser;
 use App\Models\User;
@@ -57,6 +58,8 @@ class SystemUserManagementTest extends TestCase
             $this->assertTrue(Hash::check('StaffPassword123!', $login->password));
             $this->assertSame('admin', $login->registration_type);
             $this->assertTrue($login->hasRole('registrar'));
+            $this->assertSame(1, AuditLog::where('action', 'imported')->where('module', 'System Users')->sole()->metadata['count']);
+            $this->assertStringNotContainsString('StaffPassword123!', AuditLog::all()->toJson());
         } finally {
             @unlink($path);
         }
@@ -85,6 +88,7 @@ class SystemUserManagementTest extends TestCase
         } finally {
             $this->assertDatabaseMissing('system_users', ['phone' => '010999100']);
             $this->assertDatabaseMissing('users', ['email' => 'staff@example.test']);
+            $this->assertDatabaseMissing('audit_logs', ['action' => 'imported']);
         }
     }
 
@@ -121,6 +125,9 @@ class SystemUserManagementTest extends TestCase
         $service = app(SystemUserSpreadsheetService::class);
         foreach ([false, true] as $template) {
             $response = $service->download(SystemUser::where('phone', '010999100')->get(), template: $template);
+            $audit = AuditLog::where('action', 'downloaded')->latest('id')->firstOrFail();
+            $this->assertSame($template, $audit->metadata['template']);
+            $this->assertSame($template ? 0 : 1, $audit->metadata['count']);
             $path = $response->getFile()->getPathname();
             try {
                 $file = new UploadedFile($path, 'users.xlsx', null, null, true);

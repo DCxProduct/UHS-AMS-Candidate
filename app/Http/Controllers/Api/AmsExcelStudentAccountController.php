@@ -17,6 +17,7 @@ final class AmsExcelStudentAccountController extends Controller
         $token = config('ams.student_accounts_token');
         abort_unless(is_string($token) && $token !== '', 503, 'AMS integration is not configured.');
         abort_unless(hash_equals($token, (string) $request->bearerToken()), 401, 'Invalid AMS token.');
+        $request->attributes->set('audit.integration', 'AMS');
 
         $data = $request->validate([
             'version' => ['required', 'in:1'],

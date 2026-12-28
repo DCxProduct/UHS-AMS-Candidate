@@ -19,6 +19,8 @@ class EditRole extends EditRecord
 {
     public Collection $permissions;
 
+    private array $previousPermissions = [];
+
     protected static string $resource = RoleResource::class;
 
     protected function beforeFill(): void
@@ -31,6 +33,7 @@ class EditRole extends EditRecord
     protected function getActions(): array
     {
         return [
+            RoleResource::copyRoleAction()->record($this->record),
             DeleteAction::make()
                 ->visible(fn (): bool => ! RoleResource::isAdminRole($this->record)),
         ];
@@ -39,6 +42,7 @@ class EditRole extends EditRecord
     #[Override]
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        $this->previousPermissions = $this->record->permissions()->pluck('name')->sort()->values()->all();
         if (AdminRolePermissions::isAdmin($this->record)) {
             $data['name'] = $this->record->getRawOriginal('name');
             $data['guard_name'] = $this->record->getRawOriginal('guard_name');
@@ -76,11 +80,16 @@ class EditRole extends EditRecord
             $this->record->syncPermissions($permissionModels);
         }
 
+        $currentPermissions = $permissionModels->pluck('name')->sort()->values()->all();
+        if ($this->previousPermissions === $currentPermissions) {
+            return;
+        }
         AuditLogger::log(
-            action: 'updated',
+            action: 'permissions_updated',
             auditable: $this->record,
+            oldValues: ['permissions' => $this->previousPermissions],
             newValues: [
-                'permissions' => $permissionModels->pluck('name')->values()->all(),
+                'permissions' => $currentPermissions,
             ],
             description: 'Role permissions updated',
             metadata: ['module' => 'Roles'],

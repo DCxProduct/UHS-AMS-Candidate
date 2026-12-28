@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Admin\Resources\WorkflowButtons\Pages\ListWorkflowButtons;
 use App\Filament\Admin\Resources\WorkflowNotifications\Pages\ListWorkflowNotifications;
 use App\Filament\Admin\Resources\WorkflowStageTypes\Pages\ListWorkflowStageTypes;
+use App\Models\AuditLog;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WorkflowButton;
@@ -73,6 +74,9 @@ class WorkflowTableReorderingTest extends TestCase
             ->assertCanSeeTableRecords($reordered, inOrder: true);
 
         $this->assertSame($order, $model::query()->orderBy('sort_order')->pluck('id')->all());
+        $audit = AuditLog::where('action', 'reordered')->latest('id')->firstOrFail();
+        $this->assertSame('sort_order', $audit->metadata['order_column']);
+        $this->assertNotSame($audit->old_values['positions'], $audit->new_values['positions']);
         Livewire::test($page)->set('tableRecordsPerPage', 25)->assertCanSeeTableRecords($reordered, inOrder: true);
         if ($model === WorkflowButton::class) {
             $this->assertSame($order, array_keys(WorkflowButton::selectOptions()));

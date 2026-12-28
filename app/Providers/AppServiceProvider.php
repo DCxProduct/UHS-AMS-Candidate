@@ -2,47 +2,76 @@
 
 namespace App\Providers;
 
-use App\Support\ResetPasswordEmail;
+use App\Http\Middleware\AuditBusinessActions;
+use App\Http\Responses\LogoutResponse;
+use App\Models\AmsPaymentRequest;
+use App\Models\CandidateEntranceStatistic;
 use App\Models\CandidateExitStatistic;
 use App\Models\CandidateList;
-use App\Models\CandidateEntranceStatistic;
+use App\Models\CandidateMaintenanceSetting;
 use App\Models\CandidateSubmitPopupSetting;
 use App\Models\ClosingDate;
 use App\Models\DegreeLevel;
+use App\Models\DocumentRequest;
+use App\Models\EmailTemplate;
 use App\Models\ExamResult;
 use App\Models\ExchangeRate;
 use App\Models\ExitExamResult;
 use App\Models\GeoLocation;
+use App\Models\GuideBook;
 use App\Models\Major;
+use App\Models\MefInvoiceCode;
 use App\Models\MessagingSetting;
+use App\Models\NewStudentAccount;
+use App\Models\NotOpenNoticeSetting;
 use App\Models\Payment;
+use App\Models\PaymentStatusList;
 use App\Models\PaymentType;
 use App\Models\Role;
 use App\Models\RoleType;
+use App\Models\SidebarMenu;
+use App\Models\SidebarMenuName;
+use App\Models\SmsTemplate;
+use App\Models\StudentLogin;
 use App\Models\SystemUser;
-use App\Models\PaymentStatusList;
 use App\Models\User;
 use App\Models\UserType;
+use App\Models\WorkflowButton;
+use App\Models\WorkflowNotification;
+use App\Models\WorkflowStageType;
 use App\Observers\AuditLogObserver;
 use App\Observers\CustomFormEntryStatisticsObserver;
 use App\Support\AdminRolePermissions;
+use App\Support\AuditActionRecorder;
+use App\Support\AuditTableReordering;
 use App\Support\FilamentActionPermissions;
 use App\Support\NotificationLanguage;
+use App\Support\ResetPasswordEmail;
 use App\Support\SidebarMenuUrls;
-use App\Support\WorkflowStageMessages;
+use App\Support\SidebarNavigation;
+use App\Support\SidebarNavigationManager;
 use App\Support\WorkflowButtonColors;
 use App\Support\WorkflowConfigurationUsage;
+use App\Support\WorkflowStageMessages;
 use App\Support\WorkflowSubmissionMessages;
 use BezhanSalleh\LanguageSwitch\LanguageSwitch;
 use Chanthoeun\FilamentCustomForms\Models\CustomForm;
+use Chanthoeun\FilamentCustomForms\Models\CustomFormAuthorization;
 use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
+use Chanthoeun\FilamentCustomForms\Models\CustomFormField;
 use Chanthoeun\FilamentDocumentBuilder\Models\DocumentTemplate;
+use Filament\Actions\Action;
+use Filament\Actions\Events\ActionCalled;
+use Filament\Actions\Events\ActionCalling;
+use Filament\Navigation\NavigationManager;
 use Filament\Notifications\Notification;
 use Filament\Support\Facades\FilamentColor;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -56,12 +85,12 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->bind(\Filament\Auth\Http\Responses\Contracts\LogoutResponse::class, \App\Http\Responses\LogoutResponse::class);
+        $this->app->bind(\Filament\Auth\Http\Responses\Contracts\LogoutResponse::class, LogoutResponse::class);
         $this->app->scoped(WorkflowButtonColors::class);
         $this->app->scoped(WorkflowConfigurationUsage::class);
-        $this->app->scoped(\App\Support\SidebarNavigation::class);
+        $this->app->scoped(SidebarNavigation::class);
         $this->app->scoped(SidebarMenuUrls::class);
-        $this->app->scoped(\Filament\Navigation\NavigationManager::class, \App\Support\SidebarNavigationManager::class);
+        $this->app->scoped(NavigationManager::class, SidebarNavigationManager::class);
     }
 
     public function boot(): void
@@ -79,7 +108,6 @@ class AppServiceProvider extends ServiceProvider
         FilamentActionPermissions::sync();
 
         $this->registerAuditLogging();
-
 
         Gate::before(function ($user, string $ability): ?bool {
             if (! $user instanceof User) {
@@ -102,7 +130,6 @@ class AppServiceProvider extends ServiceProvider
                 'email' => $user->getEmailForPasswordReset(),
             ]);
         });
-
 
         ResetPassword::toMailUsing(fn (User $user, string $token) => ResetPasswordEmail::build(
             $user,
@@ -207,6 +234,15 @@ class AppServiceProvider extends ServiceProvider
 
     protected function registerAuditLogging(): void
     {
+        Event::listen(RequestHandled::class, function (RequestHandled $event): void {
+            app(AuditBusinessActions::class)->completed($event->request, $event->response);
+        });
+        Table::configureUsing(static function (Table $table): void {
+            $table->beforeReordering(fn (array $order) => AuditTableReordering::before($table, $order));
+            $table->afterReordering(fn (array $order) => AuditTableReordering::after($table, $order));
+        });
+        Event::listen(ActionCalling::class, fn (Action $action) => app(AuditActionRecorder::class)->calling($action));
+        Event::listen(ActionCalled::class, fn (Action $action) => app(AuditActionRecorder::class)->called($action));
         foreach ($this->auditableModels() as $modelClass) {
             $modelClass::observe(AuditLogObserver::class);
         }
@@ -249,8 +285,8 @@ class AppServiceProvider extends ServiceProvider
             DegreeLevel::class,
             ExchangeRate::class,
             RoleType::class,
-            \App\Models\SidebarMenu::class,
-            \App\Models\SidebarMenuName::class,
+            SidebarMenu::class,
+            SidebarMenuName::class,
             CandidateSubmitPopupSetting::class,
             CustomForm::class,
             CustomFormEntry::class,
@@ -259,6 +295,22 @@ class AppServiceProvider extends ServiceProvider
             ExitExamResult::class,
             PaymentStatusList::class,
             DocumentTemplate::class,
+            CustomFormField::class,
+            CustomFormAuthorization::class,
+            StudentLogin::class,
+            NewStudentAccount::class,
+            WorkflowNotification::class,
+            WorkflowStageType::class,
+            WorkflowButton::class,
+            MessagingSetting::class,
+            EmailTemplate::class,
+            SmsTemplate::class,
+            GuideBook::class,
+            CandidateMaintenanceSetting::class,
+            NotOpenNoticeSetting::class,
+            MefInvoiceCode::class,
+            DocumentRequest::class,
+            AmsPaymentRequest::class,
         ];
     }
 

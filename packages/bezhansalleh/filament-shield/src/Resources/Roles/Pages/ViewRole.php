@@ -24,6 +24,7 @@ class ViewRole extends ViewRecord
     protected function getActions(): array
     {
         return [
+            RoleResource::copyRoleAction()->record($this->record),
             EditAction::make()
                 ->visible(fn (): bool => ! RoleResource::isAdminRole($this->record)),
         ];

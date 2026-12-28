@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AccountUser;
+use App\Models\AuditLog;
 use App\Models\NewStudentAccount;
 use App\Models\Role;
 use App\Models\StudentLogin;
@@ -55,6 +56,9 @@ class AmsStudentAccountTransferTest extends TestCase
         $response = $this->withToken('local-transfer-test-token')->postJson(self::ENDPOINT, $this->payload());
 
         $response->assertCreated()->assertJsonPath('data.student_id', 'STU-0001');
+        $this->assertDatabaseHas('audit_logs', ['actor_name' => 'AMS', 'actor_role' => 'integration', 'action' => 'created', 'module' => 'New Student Account']);
+        $this->assertStringNotContainsString('local-transfer-test-token', AuditLog::all()->toJson());
+        $this->assertStringNotContainsString('candidate-password', AuditLog::all()->toJson());
         $this->assertDatabaseMissing('system_users', ['id' => $candidate->id]);
         $account = NewStudentAccount::query()->sole();
         $this->assertSame('STU-0001', $account->student_id);

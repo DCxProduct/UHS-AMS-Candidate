@@ -21,6 +21,7 @@ class AmsOtherFeePaymentController extends Controller
         $token = (string) config('services.ams.callback_token');
         abort_if(! config('services.ams.enabled') || $token === '', 503, 'AMS callback is not configured.');
         abort_unless(is_string($request->bearerToken()) && hash_equals($token, $request->bearerToken()), 401);
+        $request->attributes->set('audit.integration', 'AMS');
 
         foreach (['application_id', 'ams_request_id', 'payment_id'] as $key) {
             if (is_int($request->input($key))) {

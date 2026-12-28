@@ -75,6 +75,12 @@ final class StudentAccountArchive
             if ($attributes !== []) {
                 DB::table('new_student_accounts')->where('id', $locked->getKey())
                     ->update([...$attributes, 'updated_at' => now()]);
+                AuditLogger::log(
+                    action: $attributes['is_active'] ? 'activated' : 'deactivated',
+                    auditable: $locked,
+                    oldValues: $locked->only(array_keys($attributes)),
+                    newValues: $attributes,
+                );
             }
         });
         $account->refresh();

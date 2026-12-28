@@ -5,6 +5,7 @@
 
 @import '/vendor/filament/filament/resources/css/theme.css';
 @import '../template-action-select.css';
+@import '../roles-permissions.css';
 
 @source '../../../../app/Filament/Admin//*';
 @source '../../../../resources/views/filament//*';

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\AuditLogger;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -43,6 +44,12 @@ final class MefInvoiceCodeExportService
             }
             $opened = false;
             clearstatcache(true, $path);
+
+            AuditLogger::log(
+                action: 'downloaded',
+                description: 'Exported MEF and Invoice Codes',
+                metadata: ['module' => 'MEF and Invoice Codes', 'format' => 'xlsx'],
+            );
 
             return response()->download($path, 'mef-invoice-codes-template.xlsx', [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

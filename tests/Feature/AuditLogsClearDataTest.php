@@ -62,8 +62,8 @@ class AuditLogsClearDataTest extends TestCase
 
         Livewire::test(ListAuditLogs::class)
             ->filterTable('audit_log_filters', ['module' => 'Payments', 'action' => 'created'])
-            ->assertCanSeeTableRecords([$matching])
-            ->assertCanNotSeeTableRecords([$differentAction, $differentModule, $candidate, $archivedMatching])
+            ->assertCanSeeTableRecords([$matching, $candidate])
+            ->assertCanNotSeeTableRecords([$differentAction, $differentModule, $archivedMatching])
             ->callAction('clearAuditLogs')
             ->assertCanNotSeeTableRecords([$matching]);
 
@@ -71,10 +71,10 @@ class AuditLogsClearDataTest extends TestCase
         $this->assertNull($archivedMatching->fresh());
         $this->assertNull($differentAction->fresh()->records_cleared_at);
         $this->assertNull($differentModule->fresh()->records_cleared_at);
-        $this->assertNull($candidate->fresh()->records_cleared_at);
+        $this->assertNull($candidate->fresh());
         $this->assertNotNull($archivedDifferentModule->fresh()->records_cleared_at);
-        $this->assertDatabaseCount('audit_logs', 5);
-        $this->assertSame(4, AuditLogResource::getEloquentQuery()->count());
+        $this->assertDatabaseCount('audit_logs', 4);
+        $this->assertSame(3, AuditLogResource::getEloquentQuery()->count());
     }
 
     public function test_clear_permanently_deletes_logs_for_every_audited_staff_role(): void

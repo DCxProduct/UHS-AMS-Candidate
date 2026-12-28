@@ -24,9 +24,13 @@ class AmsOtherFeePaymentCallbackTest extends TestCase
     use RefreshDatabase;
 
     private User $candidate;
+
     private CustomForm $form;
+
     private WorkflowNotification $workflow;
+
     private CustomFormEntry $entry;
+
     private AmsPaymentRequest $request;
 
     protected function setUp(): void
@@ -318,7 +322,8 @@ class AmsOtherFeePaymentCallbackTest extends TestCase
             'form_id' => $this->form->getKey(), 'receipt_number' => 'AMS-RECEIPT-1',
             'status_payt' => 'paid', 'amount_usd' => 15, 'datetime_pay' => now(),
         ]);
-        $before = $manual->getRawOriginal();
+        // Compare two persisted snapshots, including database defaults and null columns.
+        $before = $manual->fresh()->getRawOriginal();
 
         $this->postCallback($this->payload())->assertOk();
 

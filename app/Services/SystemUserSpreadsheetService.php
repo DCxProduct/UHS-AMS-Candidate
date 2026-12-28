@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Filament\Admin\Resources\SystemUsers\SystemUserResource;
 use App\Models\AccountUser;
 use App\Models\SystemUser;
+use App\Support\AuditLogger;
 use App\Support\FilamentActionPermissions;
 use App\Support\OfficialReport;
 use App\Support\SpreadsheetRowReader;
@@ -56,6 +57,12 @@ final class SystemUserSpreadsheetService
                 ['name' => 'Instructions', 'rows' => [[__('system_users.import.help')]],
                     'options' => ['columnWidths' => [1 => 100]]],
             ]);
+
+            AuditLogger::log(
+                action: 'downloaded',
+                description: $template ? 'Downloaded system user import template' : 'Exported system users to Excel',
+                metadata: ['module' => 'System Users', 'format' => 'xlsx', 'template' => $template, 'count' => count($rows) - 1],
+            );
 
             return response()->download($path, $template ? 'system-users-template.xlsx' : 'system-users-'.now()->format('Y-m-d-His').'.xlsx', [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -138,6 +145,12 @@ final class SystemUserSpreadsheetService
                 ]);
                 $systemUser->syncLoginUser();
             }
+
+            AuditLogger::log(
+                action: 'imported',
+                description: 'Imported system users from Excel',
+                metadata: ['module' => 'System Users', 'count' => count($rows)],
+            );
 
             return count($rows);
         });

@@ -3,11 +3,8 @@
 namespace App\Filament\Admin\Resources\AuditLogs\Tables;
 
 use App\Filament\Admin\Resources\AuditLogs\AuditLogResource;
-use App\Models\SystemUser;
-use App\Models\User;
 use App\Support\CaseInsensitiveSearch;
 use App\Support\LocalizedDate;
-use App\Support\StaffRoles;
 use App\Support\TableFilterOptions;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -18,7 +15,6 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
 
 class AuditLogsTable
@@ -27,7 +23,7 @@ class AuditLogsTable
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => self::privilegedActivityQuery($query))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNotIn('action', ['login', 'logout']))
             ->columns([
                 TextColumn::make('module')
                     ->label(__('audit_logs.fields.module'))
@@ -40,8 +36,8 @@ class AuditLogsTable
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => self::translateAction($state))
                     ->color(fn (?string $state): string => match ($state) {
-                        'created', 'login' => 'success',
-                        'updated', 'logout', 'reverted' => 'warning',
+                        'created', 'copied' => 'success',
+                        'updated', 'permissions_updated', 'reverted' => 'warning',
                         'deleted' => 'danger',
                         'cleared' => 'danger',
                         'downloaded', 'notified' => 'info',
@@ -156,53 +152,5 @@ class AuditLogsTable
     protected static function scopedQuery(): Builder
     {
         return AuditLogResource::getEloquentQuery();
-    }
-
-    protected static function privilegedActivityQuery(Builder $query): Builder
-    {
-        if (! Schema::hasColumn('audit_logs', 'actor_role')) {
-            return $query->whereHasMorph('actor', [User::class, SystemUser::class], function (Builder $query, string $type): void {
-                if ($type === User::class) {
-                    $query
-                        ->where('registration_type', 'admin')
-                        ->orWhereHas('roles', fn (Builder $query): Builder => $query->whereIn('name', StaffRoles::AUDITED));
-
-                    return;
-                }
-
-                $query->where(function (Builder $query): void {
-                    $query
-                        ->where('roles', 'like', '%admin%')
-                        ->orWhere('roles', 'like', '%registrar%')
-                        ->orWhere('roles', 'like', '%cashier%');
-                });
-            });
-        }
-
-        return $query
-            ->where(function (Builder $query): void {
-                $query
-                    ->whereIn('actor_role', StaffRoles::AUDITED)
-                    ->orWhere(function (Builder $query): void {
-                        $query
-                            ->whereNull('actor_role')
-                            ->whereHasMorph('actor', [User::class, SystemUser::class], function (Builder $query, string $type): void {
-                                if ($type === User::class) {
-                                    $query
-                                        ->where('registration_type', 'admin')
-                                        ->orWhereHas('roles', fn (Builder $query): Builder => $query->whereIn('name', StaffRoles::AUDITED));
-
-                                    return;
-                                }
-
-                                $query->where(function (Builder $query): void {
-                                    $query
-                                        ->where('roles', 'like', '%admin%')
-                                        ->orWhere('roles', 'like', '%registrar%')
-                                        ->orWhere('roles', 'like', '%cashier%');
-                                });
-                            });
-                    });
-            });
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\AuditBusinessActions;
+use App\Http\Middleware\CheckCandidateMaintenance;
 use App\Http\Middleware\CheckUserActive;
 use App\Http\Middleware\PreventDynamicPageCaching;
 use App\Http\Middleware\ResolveSidebarMenuUrl;
@@ -21,8 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([__DIR__.'/../app/Console/Commands'])
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->redirectGuestsTo(fn (Request $request): string =>
-            $request->is('admin', 'admin/*') ? '/admin/login' : '/login'
+        $middleware->redirectGuestsTo(fn (Request $request): string => $request->is('admin', 'admin/*') ? '/admin/login' : '/login'
         );
         $middleware->prependToPriorityList(
             before: AuthenticatesRequests::class,
@@ -30,16 +31,17 @@ return Application::configure(basePath: dirname(__DIR__))
         );
         $middleware->prependToPriorityList(
             before: AuthenticatesRequests::class,
-            prepend: \App\Http\Middleware\CheckCandidateMaintenance::class,
+            prepend: CheckCandidateMaintenance::class,
         );
         $middleware->append(ResolveSidebarMenuUrl::class);
 
         $middleware->web(append: [
+            AuditBusinessActions::class,
             SetLocale::class,
             CheckUserActive::class,
             SecurityHeaders::class,
             PreventDynamicPageCaching::class,
-            \App\Http\Middleware\CheckCandidateMaintenance::class,
+            CheckCandidateMaintenance::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

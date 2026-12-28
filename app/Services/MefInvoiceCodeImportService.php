@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\MefInvoiceCode;
+use App\Support\AuditLogger;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -38,6 +39,12 @@ class MefInvoiceCodeImportService
                 $model = MefInvoiceCode::query()->firstOrCreate($record);
                 $model->wasRecentlyCreated ? $created++ : $existing++;
             }
+
+            AuditLogger::log(
+                action: 'imported',
+                description: 'Imported MEF and Invoice Codes',
+                metadata: ['module' => 'MEF and Invoice Codes', 'created' => $created, 'existing' => $existing],
+            );
 
             return compact('created', 'existing');
         });

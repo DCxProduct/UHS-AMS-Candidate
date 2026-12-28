@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Filament\Admin\Resources\WorkflowNotifications\WorkflowNotificationResource;
 use App\Models\WorkflowNotification;
+use App\Support\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -18,7 +19,16 @@ final class WorkflowNotificationDuplicator
             $current = WorkflowNotification::query()->whereKey($source->getKey())->lockForUpdate()->firstOrFail();
             $this->authorize($current);
 
-            return $current->duplicateWithName($this->copyName((string) $current->name));
+            $copy = $current->duplicateWithName($this->copyName((string) $current->name));
+            AuditLogger::log(
+                action: 'copied',
+                auditable: $copy,
+                newValues: $copy->getAttributes(),
+                description: 'Copied workflow configuration',
+                metadata: ['source_workflow_id' => $current->getKey()],
+            );
+
+            return $copy;
         });
     }
 
