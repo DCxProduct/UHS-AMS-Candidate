@@ -2,7 +2,10 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Admin\Resources\AuditLogs\AuditLogResource;
+use App\Filament\Admin\Resources\SystemUsers\SystemUserResource;
 use App\Filament\Widgets\AdminMenuOverview;
+use App\Filament\Widgets\AdminOperationsOverview;
 use App\Filament\Widgets\AdminSidebarFormsTable;
 use App\Filament\Widgets\AdminStatsOverview;
 use App\Filament\Widgets\CandidateMenuOverview;
@@ -13,6 +16,7 @@ use App\Support\CandidateApplicationLevels;
 use App\Support\CandidateDisplayName;
 use App\Support\DashboardUserAccess;
 use App\Support\UserTypeOptions;
+use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
@@ -32,6 +36,26 @@ class Dashboard extends BaseDashboard
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('system_users')
+                ->label(__('system_users.navigation_label'))
+                ->color('gray')
+                ->visible(fn (): bool => $this->isAdminDashboardUser() && SystemUserResource::canAccess())
+                ->url(fn (): string => SystemUserResource::getUrl('index')),
+            Action::make('roles')
+                ->label(RoleResource::getNavigationLabel())
+                ->color('gray')
+                ->visible(fn (): bool => $this->isAdminDashboardUser() && RoleResource::canViewAny())
+                ->url(fn (): string => RoleResource::getUrl('index')),
+            Action::make('audit_logs')
+                ->label(__('audit_logs.navigation_label'))
+                ->color('gray')
+                ->visible(fn (): bool => $this->isAdminDashboardUser() && AuditLogResource::canAccess())
+                ->url(fn (): string => AuditLogResource::getUrl('index')),
+            Action::make('create_system_user')
+                ->label(__('dashboard.operations.create_account'))
+                ->icon('heroicon-o-plus')
+                ->visible(fn (): bool => $this->isAdminDashboardUser() && SystemUserResource::canCreate())
+                ->url(fn (): string => SystemUserResource::getUrl('create')),
             Action::make('switch_application_level')
                 ->label(__('dashboard.application_levels.switch'))
                 ->icon('heroicon-o-arrows-right-left')
@@ -131,10 +155,20 @@ class Dashboard extends BaseDashboard
         ];
     }
 
+    public function getExtraBodyAttributes(): array
+    {
+        if (! $this->isAdminDashboardUser() && ($this->isCashierDashboardUser() || $this->isRegistrarDashboardUser())) {
+            return [...parent::getExtraBodyAttributes(), 'class' => 'uhs-staff-dashboard'];
+        }
+
+        return parent::getExtraBodyAttributes();
+    }
+
     public function getWidgets(): array
     {
         if ($this->isAdminDashboardUser()) {
             return [
+                AdminOperationsOverview::class,
                 AdminStatsOverview::class,
                 AdminMenuOverview::class,
                 AdminSidebarFormsTable::class,

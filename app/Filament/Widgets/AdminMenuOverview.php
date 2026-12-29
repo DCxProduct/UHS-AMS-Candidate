@@ -4,15 +4,15 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Admin\Resources\CandidateEntranceStatistics\CandidateEntranceStatisticResource;
 use App\Filament\Admin\Resources\CandidateLists\CandidateListResource;
-use App\Filament\Admin\Resources\PaymentStatusLists\PaymentStatusListResource;
 use App\Filament\Admin\Resources\CandidateTypes\CandidateTypeResource;
 use App\Filament\Admin\Resources\ClosingDates\ClosingDateResource;
 use App\Filament\Admin\Resources\DegreeLevels\DegreeLevelResource;
-use App\Filament\Admin\Resources\Majors\MajorResource;
 use App\Filament\Admin\Resources\ExamResults\ExamResultResource;
 use App\Filament\Admin\Resources\ExchangeRates\ExchangeRateResource;
 use App\Filament\Admin\Resources\ExitExamResults\ExitExamResultResource;
+use App\Filament\Admin\Resources\Majors\MajorResource;
 use App\Filament\Admin\Resources\Payments\PaymentResource;
+use App\Filament\Admin\Resources\PaymentStatusLists\PaymentStatusListResource;
 use App\Filament\Admin\Resources\PaymentTypes\PaymentTypeResource;
 use App\Support\DashboardMetrics;
 use App\Support\StaffRoles;
@@ -90,6 +90,7 @@ class AdminMenuOverview extends Widget
         );
 
         $data = [
+            'staff_layout' => ! $isAdmin,
             'eyebrow' => $isRegistrar
                 ? __('dashboard.registrar_workspace')
                 : __('dashboard.quick_access'),

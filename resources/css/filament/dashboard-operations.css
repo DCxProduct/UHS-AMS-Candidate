@@ -1,0 +1,113 @@
+/* Shared dashboard presentation, with scoped staff card styles. */
+.uhs-operations {
+    --operations-border: #e2e8f0;
+    --operations-surface: #fff;
+    --operations-muted-surface: #f8fafc;
+    --operations-text: #0f172a;
+    --operations-muted: #64748b;
+    display: grid;
+    gap: 1.5rem;
+    color: var(--operations-text);
+}
+
+.uhs-operations__heading,
+.uhs-operations__section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: .75rem;
+}
+
+.uhs-operations__heading h2,
+.uhs-operations__section-heading h3 {
+    font-weight: 700;
+    line-height: 1.8;
+}
+
+.uhs-operations__heading h2 { font-size: 1.15rem; }
+.uhs-operations__heading > span,
+.uhs-operations__muted { color: var(--operations-muted); font-size: .875rem; }
+.uhs-operations__cards,
+.uhs-operations__summaries { display: grid; gap: 1rem; }
+
+.uhs-operations__card,
+.uhs-operations__section {
+    min-width: 0;
+    border: 1px solid var(--operations-border);
+    border-radius: 1rem;
+    background: var(--operations-surface);
+    box-shadow: 0 2px 5px rgb(15 23 42 / 4%);
+}
+
+.uhs-operations__card { display: grid; gap: .75rem; padding: 1.25rem; }
+.uhs-operations__card:hover { border-color: #94a3b8; }
+.uhs-operations__card:focus-visible,
+.uhs-operations__link:focus-visible { outline: 2px solid #2563eb; outline-offset: 4px; }
+.uhs-operations__card > span:first-child { font-size: .95rem; line-height: 1.8; }
+.uhs-operations__card strong { font-size: 2rem; line-height: 1.3; font-weight: 700; }
+.uhs-operations__section-heading { padding: 1rem 1.25rem; }
+.uhs-operations__scroll { overflow-x: auto; }
+.uhs-operations table { width: 100%; text-align: start; border-collapse: collapse; font-size: .925rem; }
+.uhs-operations th { background: var(--operations-muted-surface); font-weight: 600; }
+.uhs-operations th,
+.uhs-operations td { padding: 1rem 1.25rem; border-top: 1px solid var(--operations-border); text-align: start; line-height: 1.8; }
+.uhs-operations th { white-space: nowrap; }
+.uhs-operations__empty { color: var(--operations-muted); }
+.uhs-operations__link { color: #2563eb; font-weight: 600; white-space: nowrap; }
+.uhs-operations__link:hover { text-decoration: underline; }
+.uhs-operations__badge { display: inline-block; padding: .15rem .65rem; border-radius: .5rem; background: #fffbeb; color: #92400e; font-size: .875rem; }
+.uhs-operations__badge--synced { background: #ecfdf5; color: #047857; }
+.uhs-operations__badge--failed { background: #fff1f2; color: #be123c; }
+.uhs-operations__badge--no_history,
+.uhs-operations__badge--unknown { background: var(--operations-muted-surface); color: var(--operations-muted); }
+.uhs-operations dl { padding: .25rem 1.25rem .75rem; }
+.uhs-operations dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; padding: .5rem 0; font-size: .9rem; }
+.uhs-operations dt { color: var(--operations-muted); }
+.uhs-operations dd { margin: 0; }
+.uhs-operations__footer-link { display: inline-block; margin: 0 1.25rem 1.25rem; font-size: .9rem; }
+
+@media (min-width: 640px) {
+    .uhs-operations__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1100px) {
+    .uhs-operations__cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .uhs-operations__summaries { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.dark .uhs-operations {
+    --operations-border: #334155;
+    --operations-surface: #111827;
+    --operations-muted-surface: #1e293b;
+    --operations-text: #f1f5f9;
+    --operations-muted: #94a3b8;
+}
+
+.dark .uhs-operations__link { color: #93c5fd; }
+
+.uhs-staff-overview__heading { align-items: start; gap: 1.25rem; }
+.uhs-staff-overview__heading > div:first-child { flex: 1 1 20rem; }
+.uhs-staff-overview h2 { margin: .25rem 0 .5rem; font-size: 1.15rem; font-weight: 700; line-height: 1.8; }
+.uhs-staff-overview__heading p { max-width: 42rem; line-height: 1.8; }
+.uhs-staff-overview__highlights { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.uhs-staff-overview__highlights > div { display: grid; gap: .5rem; min-width: 5rem; }
+.uhs-staff-overview__highlights strong { font-size: 1.5rem; line-height: 1.4; }
+.uhs-staff-overview__module { display: flex; align-items: start; gap: .85rem; min-width: 14rem; }
+.uhs-staff-overview__module .uhs-operations__link { white-space: normal; }
+.uhs-staff-overview__icon { width: 1.4rem; height: 1.4rem; flex-shrink: 0; margin-top: .25rem; color: var(--operations-muted); }
+.uhs-staff-overview__module p { margin-top: .3rem; line-height: 1.7; }
+.uhs-staff-overview__count { display: inline-block; min-width: 3rem; padding: .2rem .65rem; text-align: center; font-weight: 600; border-radius: .5rem; background: var(--operations-muted-surface); }
+
+.uhs-staff-dashboard .uhs-admin-stat-card {
+    min-height: 160px;
+    border-radius: 1rem !important;
+    background: #fff !important;
+    box-shadow: 0 2px 5px rgb(15 23 42 / 4%) !important;
+    transition: none !important;
+}
+
+.uhs-staff-dashboard .uhs-admin-stat-card:hover { transform: none; }
+.uhs-staff-dashboard .uhs-admin-stat-card .fi-wi-stats-overview-stat-description { border-radius: .5rem; }
+.uhs-staff-dashboard .fi-wi-table .fi-ta { border-radius: 1rem; }
+.dark .uhs-staff-dashboard .uhs-admin-stat-card { background: #111827 !important; border-color: #334155 !important; }

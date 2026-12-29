@@ -1,4 +1,7 @@
 <x-filament-widgets::widget>
+    @if ($staff_layout ?? false)
+        @include('filament.widgets.staff-menu-overview')
+    @else
     <section class="uhs-admin-overview">
         <div class="uhs-admin-overview__hero">
             <div class="uhs-admin-overview__hero-main">
@@ -52,4 +55,5 @@
             </div>
         @endif
     </section>
+    @endif
 </x-filament-widgets::widget>
