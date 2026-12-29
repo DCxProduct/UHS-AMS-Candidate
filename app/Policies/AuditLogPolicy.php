@@ -27,6 +27,11 @@ class AuditLogPolicy
         return $this->viewAny($authUser) && $authUser->can('DownloadExcel:AuditLog');
     }
 
+    public function manageBackups(AuthUser $authUser): bool
+    {
+        return $this->viewAny($authUser) && $authUser->can('ManageBackups:AuditLog');
+    }
+
     public function create(AuthUser $authUser): bool
     {
         return false;

@@ -157,6 +157,7 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Delete:Role',
                     'ViewAny:AuditLog',
                     'DownloadExcel:AuditLog',
+                    'ManageBackups:AuditLog',
                 ])
                 ->get()
         );
@@ -401,6 +402,7 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Delete:Role',
                     'ViewAny:AuditLog',
                     'DownloadExcel:AuditLog',
+                    'ManageBackups:AuditLog',
                 ])
                 ->get()
         );

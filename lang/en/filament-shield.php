@@ -15,6 +15,7 @@ return [
         'view_slip' => 'View Receipt',
         'download_csv' => 'Export CSV',
         'download_excel' => 'Download Excel',
+        'manage_backups' => 'Backup / Restore Audit Logs',
         'import_excel' => 'Import Excel',
         'clear_data' => 'Clear Data',
         'restore_any' => 'Restore Accounts',

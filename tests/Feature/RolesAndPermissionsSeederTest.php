@@ -73,6 +73,7 @@ class RolesAndPermissionsSeederTest extends TestCase
             'Delete:Role',
             'ViewAny:AuditLog',
             'DownloadExcel:AuditLog',
+            'ManageBackups:AuditLog',
         ];
         $viewerPermissions = [
             'ViewAny:CustomFormEntry',
@@ -287,6 +288,7 @@ class RolesAndPermissionsSeederTest extends TestCase
             'Delete:Role',
             'ViewAny:AuditLog',
             'DownloadExcel:AuditLog',
+            'ManageBackups:AuditLog',
         ];
         $cashierOfficerPermissions = [
             'ViewAny:PaymentStatusList',

@@ -59,42 +59,48 @@ class AuditLogsClearDataTest extends TestCase
         $role->givePermissionTo([$legacy, $unrelated]);
         FilamentActionPermissions::sync();
         $this->assertDatabaseMissing('permissions', ['name' => 'ClearData:AuditLog']);
-        $this->assertDatabaseMissing('role_has_permissions', ['permission_id' => $legacy->id]);
+        $this->assertTrue($role->fresh()->hasPermissionTo('ManageBackups:AuditLog'));
+        $this->assertDatabaseHas('role_has_permissions', ['role_id' => $role->id, 'permission_id' => $legacy->id]);
         $this->assertTrue($role->fresh()->hasPermissionTo('ClearData:Payment'));
         $this->assertContains('DownloadExcel:AuditLog', FilamentActionPermissions::all());
         $this->assertNotContains('ClearData:AuditLog', FilamentActionPermissions::all());
-        $this->assertSame(['viewAny', 'downloadExcel'], FilamentActionPermissions::resourcePolicyMethods()[AuditLogResource::class]);
+        $this->assertSame(['viewAny', 'downloadExcel', 'manageBackups'], FilamentActionPermissions::resourcePolicyMethods()[AuditLogResource::class]);
     }
 
-    public function test_csv_to_excel_permission_upgrade_preserves_role_and_direct_user_grants(): void
+    public function test_audit_permission_upgrades_preserve_role_and_direct_user_grants(): void
     {
-        foreach ([false, true] as $merge) {
-            if (! $merge) {
-                Permission::query()->where('name', 'DownloadExcel:AuditLog')->where('guard_name', 'web')->first()?->delete();
+        foreach ([
+            'export' => ['DownloadCsv:AuditLog', 'DownloadExcel:AuditLog'],
+            'backup' => ['ClearData:AuditLog', 'ManageBackups:AuditLog'],
+        ] as $kind => [$oldName, $newName]) {
+            foreach ([false, true] as $merge) {
+                if (! $merge) {
+                    Permission::query()->where('name', $newName)->where('guard_name', 'web')->first()?->delete();
+                }
+                $old = Permission::findOrCreate($oldName, 'web');
+                $existing = Permission::query()->where('name', $newName)->where('guard_name', 'web')->first();
+                $suffix = $kind.'_'.($merge ? 'merge' : 'rename');
+                $role = Role::findOrCreate('legacy_csv_'.$suffix, 'web');
+                $role->givePermissionTo($old);
+                $user = User::forceCreate([
+                    'registration_type' => 'admin', 'name' => 'CSV user '.$suffix, 'username' => 'csv_user_'.$suffix,
+                    'email' => 'csv_'.$suffix.'@example.test', 'password' => 'password', 'date_of_birth' => '1990-01-01', 'is_active' => true,
+                ]);
+                $user->givePermissionTo($old);
+                if ($existing) {
+                    $role->givePermissionTo($existing);
+                    $user->givePermissionTo($existing);
+                }
+                FilamentActionPermissions::sync();
+                FilamentActionPermissions::sync();
+                $new = Permission::findByName($newName, 'web');
+                $this->assertSame($existing?->id ?? $old->id, $new->id);
+                $this->assertTrue($role->fresh()->hasPermissionTo($newName));
+                $this->assertTrue($user->fresh()->hasPermissionTo($newName));
+                $this->assertDatabaseMissing('permissions', ['name' => $oldName, 'guard_name' => 'web']);
+                $this->assertSame(1, DB::table('role_has_permissions')->where('role_id', $role->id)->where('permission_id', $new->id)->count());
+                $this->assertSame(1, DB::table('model_has_permissions')->where('model_id', $user->id)->where('model_type', $user->getMorphClass())->where('permission_id', $new->id)->count());
             }
-            $old = Permission::findOrCreate('DownloadCsv:AuditLog', 'web');
-            $existing = Permission::query()->where('name', 'DownloadExcel:AuditLog')->where('guard_name', 'web')->first();
-            $suffix = $merge ? 'merge' : 'rename';
-            $role = Role::findOrCreate('legacy_csv_'.$suffix, 'web');
-            $role->givePermissionTo($old);
-            $user = User::forceCreate([
-                'registration_type' => 'admin', 'name' => 'CSV user '.$suffix, 'username' => 'csv_user_'.$suffix,
-                'email' => 'csv_'.$suffix.'@example.test', 'password' => 'password', 'date_of_birth' => '1990-01-01', 'is_active' => true,
-            ]);
-            $user->givePermissionTo($old);
-            if ($existing) {
-                $role->givePermissionTo($existing);
-                $user->givePermissionTo($existing);
-            }
-            FilamentActionPermissions::sync();
-            FilamentActionPermissions::sync();
-            $new = Permission::findByName('DownloadExcel:AuditLog', 'web');
-            $this->assertSame($existing?->id ?? $old->id, $new->id);
-            $this->assertTrue($role->fresh()->hasPermissionTo('DownloadExcel:AuditLog'));
-            $this->assertTrue($user->fresh()->hasPermissionTo('DownloadExcel:AuditLog'));
-            $this->assertDatabaseMissing('permissions', ['name' => 'DownloadCsv:AuditLog', 'guard_name' => 'web']);
-            $this->assertSame(1, DB::table('role_has_permissions')->where('role_id', $role->id)->where('permission_id', $new->id)->count());
-            $this->assertSame(1, DB::table('model_has_permissions')->where('model_id', $user->id)->where('model_type', $user->getMorphClass())->where('permission_id', $new->id)->count());
         }
     }
 
@@ -102,11 +108,12 @@ class AuditLogsClearDataTest extends TestCase
     {
         Role::findOrCreate('registrar', 'web');
         Permission::findOrCreate('DownloadCsv:AuditLog', 'web');
+        Permission::findOrCreate('ClearData:AuditLog', 'web');
         Permission::findOrCreate('ViewAny:AuditLog', 'web');
         $staff = SystemUser::forceCreate([
             'name' => 'Existing exporter', 'username' => 'existing_exporter', 'email' => 'existing_exporter@example.test',
             'phone' => '010800900', 'password' => 'ExistingPassword123!', 'is_active' => true,
-            'roles' => ['registrar'], 'permissions' => ['ViewAny:AuditLog', 'DownloadCsv:AuditLog'],
+            'roles' => ['registrar'], 'permissions' => ['ViewAny:AuditLog', 'DownloadCsv:AuditLog', 'ClearData:AuditLog'],
         ]);
         FilamentActionPermissions::sync();
         $staff->syncLoginUser();
@@ -114,6 +121,8 @@ class AuditLogsClearDataTest extends TestCase
         $id = $login->id;
         $password = $login->password;
         $this->assertTrue($login->hasPermissionTo('DownloadExcel:AuditLog'));
+        $this->assertTrue($login->hasPermissionTo('ManageBackups:AuditLog'));
+        $this->assertFalse($login->can('ClearData:AuditLog'));
         $this->assertTrue($login->hasPermissionTo('ViewAny:AuditLog'));
         $staff->syncLoginUser();
         SystemUser::syncStaffLoginUsers();
@@ -122,5 +131,7 @@ class AuditLogsClearDataTest extends TestCase
         $this->assertTrue($login->fresh()->hasRole('registrar'));
         $this->assertContains('DownloadExcel:AuditLog', $staff->fresh()->permissions);
         $this->assertNotContains('DownloadCsv:AuditLog', $staff->fresh()->permissions);
+        $this->assertContains('ManageBackups:AuditLog', $staff->fresh()->permissions);
+        $this->assertNotContains('ClearData:AuditLog', $staff->fresh()->permissions);
     }
 }

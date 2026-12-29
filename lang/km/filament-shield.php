@@ -15,6 +15,7 @@ return [
         'view_slip' => 'មើលបង្កាន់ដៃ',
         'download_csv' => 'នាំចេញ CSV',
         'download_excel' => 'ទាញយក Excel',
+        'manage_backups' => 'បម្រុងទុក / ស្ដារកំណត់ហេតុ',
         'import_excel' => 'នាំចូល Excel',
         'clear_data' => 'សម្អាតទិន្នន័យ',
         'restore_any' => 'ស្ដារគណនីឡើងវិញ',

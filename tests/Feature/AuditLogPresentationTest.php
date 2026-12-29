@@ -75,7 +75,7 @@ class AuditLogPresentationTest extends TestCase
         }
     }
 
-    public function test_role_editor_offers_only_audit_view_and_excel_export_permissions(): void
+    public function test_role_editor_offers_audit_view_excel_export_and_separate_backup_permissions(): void
     {
         $this->actingAs($this->actor('audit_role_editor', ['ViewAny:Role', 'Update:Role']));
         $role = Role::findByName('audit_exporter', 'web');
@@ -84,7 +84,7 @@ class AuditLogPresentationTest extends TestCase
         $field = collect($page->instance()->form->getFlatFields())->first(fn ($field): bool => $field instanceof CheckboxList
             && $field->getName() === AuditLogResource::class);
         $this->assertNotNull($field);
-        $this->assertEqualsCanonicalizing(['ViewAny:AuditLog', 'DownloadExcel:AuditLog'], array_keys($field->getOptions()));
+        $this->assertEqualsCanonicalizing(['ViewAny:AuditLog', 'DownloadExcel:AuditLog', 'ManageBackups:AuditLog'], array_keys($field->getOptions()));
         $this->assertSame($before, $role->permissions()->pluck('name')->sort()->values()->all());
     }
 

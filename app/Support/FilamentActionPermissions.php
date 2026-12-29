@@ -95,6 +95,7 @@ class FilamentActionPermissions
             ],
             AuditLogResource::class => [
                 'download_excel',
+                'manage_backups',
             ],
             CandidateEntranceStatisticResource::class => [
                 'passed',
@@ -283,7 +284,8 @@ class FilamentActionPermissions
             }
 
             $guardName = config('auth.defaults.guard', 'web');
-            self::migrateAuditExportPermission($guardName);
+            self::renamePermission('DownloadCsv:AuditLog', 'DownloadExcel:AuditLog', $guardName);
+            self::renamePermission('ClearData:AuditLog', 'ManageBackups:AuditLog', $guardName);
 
             // Retire this action's stored grants as well as its generated permission.
             foreach (Permission::query()->where('name', 'OriginalApplicationReceived:CustomFormEntry')->get() as $permission) {
@@ -324,22 +326,22 @@ class FilamentActionPermissions
         );
     }
 
-    private static function migrateAuditExportPermission(string $guardName): void
+    private static function renamePermission(string $oldName, string $newName, string $guardName): void
     {
-        $old = Permission::query()->where('guard_name', $guardName)->where('name', 'DownloadCsv:AuditLog')->first();
+        $old = Permission::query()->where('guard_name', $guardName)->where('name', $oldName)->first();
         if (! $old) {
             return;
         }
 
-        DB::transaction(function () use ($old, $guardName): void {
-            $old = Permission::query()->whereKey($old->getKey())->where('name', 'DownloadCsv:AuditLog')->lockForUpdate()->first();
-            if (! $old || $old->name !== 'DownloadCsv:AuditLog') {
+        DB::transaction(function () use ($old, $oldName, $newName, $guardName): void {
+            $old = Permission::query()->whereKey($old->getKey())->where('name', $oldName)->lockForUpdate()->first();
+            if (! $old) {
                 return;
             }
-            $new = Permission::query()->where('guard_name', $guardName)->where('name', 'DownloadExcel:AuditLog')->first();
+            $new = Permission::query()->where('guard_name', $guardName)->where('name', $newName)->first();
             if (! $new) {
                 // Keep the ID so role and direct-user grants remain attached.
-                $old->forceFill(['name' => 'DownloadExcel:AuditLog'])->save();
+                $old->forceFill(['name' => $newName])->save();
 
                 return;
             }
@@ -450,6 +452,7 @@ class FilamentActionPermissions
             AuditLogResource::class => [
                 'viewAny',
                 'download_excel',
+                'manage_backups',
             ],
         ] + collect(self::resourceActions())
             ->map(fn (array $actions, string $resource): array => array_merge(['viewAny', 'create', 'update', 'delete'], $actions))
