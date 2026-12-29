@@ -36,7 +36,9 @@ class AuditLogsTable
                 TextColumn::make('actor_name')
                     ->label(__('audit_logs.fields.actor'))
                     ->placeholder(__('audit_logs.values.system'))
-                    ->description(fn (AuditLog $record): ?string => $record->actor_role)
+                    ->description(fn (AuditLog $record): ?string => filled($record->actor_role)
+                        && strcasecmp(trim((string) $record->actor_name), trim($record->actor_role)) !== 0
+                            ? __('audit_logs.fields.role').': '.$record->actor_role : null)
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(function (Builder $query) use ($search): void {
                         CaseInsensitiveSearch::apply($query, 'actor_name', $search);
                         $query->orWhere(fn (Builder $query): Builder => CaseInsensitiveSearch::apply($query, 'actor_role', $search))
