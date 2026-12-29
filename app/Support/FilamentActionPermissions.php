@@ -7,11 +7,13 @@ use App\Filament\Admin\Resources\AuditLogs\AuditLogResource;
 use App\Filament\Admin\Resources\CandidateEntranceStatistics\CandidateEntranceStatisticResource;
 use App\Filament\Admin\Resources\CandidateExitStatistics\CandidateExitStatisticResource;
 use App\Filament\Admin\Resources\CandidateLists\CandidateListResource;
+use App\Filament\Admin\Resources\CandidateMaintenanceSettings\CandidateMaintenanceSettingResource;
 use App\Filament\Admin\Resources\CandidateSubmitPopupSettings\CandidateSubmitPopupSettingResource;
 use App\Filament\Admin\Resources\ClosingDates\ClosingDateResource;
 use App\Filament\Admin\Resources\ExamResults\ExamResultResource;
 use App\Filament\Admin\Resources\ExchangeRates\ExchangeRateResource;
 use App\Filament\Admin\Resources\ExitExamResults\ExitExamResultResource;
+use App\Filament\Admin\Resources\GuideBooks\GuideBookResource;
 use App\Filament\Admin\Resources\MefInvoiceCodes\MefInvoiceCodeResource;
 use App\Filament\Admin\Resources\MessagingSettings\MessagingSettingResource;
 use App\Filament\Admin\Resources\NewStudentAccounts\NewStudentAccountResource;
@@ -26,6 +28,7 @@ use Chanthoeun\FilamentCustomForms\Filament\Resources\CustomFormEntries\CustomFo
 use Chanthoeun\FilamentCustomForms\Filament\Resources\CustomForms\CustomFormResource;
 use Chanthoeun\FilamentCustomForms\Models\CustomFormEntry;
 use Chanthoeun\FilamentDocumentBuilder\Resources\DocumentTemplateResource;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
@@ -41,8 +44,8 @@ class FilamentActionPermissions
                 'import_excel',
                 'download_excel',
             ],
-            \App\Filament\Admin\Resources\CandidateMaintenanceSettings\CandidateMaintenanceSettingResource::class => ['view_any', 'update'],
-            \App\Filament\Admin\Resources\GuideBooks\GuideBookResource::class => ['view_any', 'update'],
+            CandidateMaintenanceSettingResource::class => ['view_any', 'update'],
+            GuideBookResource::class => ['view_any', 'update'],
             SidebarMenuResource::class => [
                 'view_any', 'create', 'update', 'delete', 'reorder',
             ],
@@ -91,7 +94,7 @@ class FilamentActionPermissions
                 'clear_data',
             ],
             AuditLogResource::class => [
-                'clear_data',
+                'download_excel',
             ],
             CandidateEntranceStatisticResource::class => [
                 'passed',
@@ -280,6 +283,7 @@ class FilamentActionPermissions
             }
 
             $guardName = config('auth.defaults.guard', 'web');
+            self::migrateAuditExportPermission($guardName);
 
             // Retire this action's stored grants as well as its generated permission.
             foreach (Permission::query()->where('name', 'OriginalApplicationReceived:CustomFormEntry')->get() as $permission) {
@@ -295,6 +299,9 @@ class FilamentActionPermissions
                     'RestoreDeletedAccount:NewStudentAccount', 'ArchiveAccount:NewStudentAccount', 'RestoreAccount:NewStudentAccount',
                     'View:SidebarMenu', 'DeleteAny:SidebarMenu',
                     'ActivateAccount:SystemUser', 'DeactivateAccount:SystemUser',
+                    'ClearData:AuditLog', 'Create:AuditLog', 'Update:AuditLog', 'Delete:AuditLog',
+                    'DeleteAny:AuditLog', 'ForceDelete:AuditLog', 'ForceDeleteAny:AuditLog',
+                    'Restore:AuditLog', 'RestoreAny:AuditLog',
                 ])->get() as $permission) {
                 $permission->delete();
             }
@@ -317,11 +324,41 @@ class FilamentActionPermissions
         );
     }
 
+    private static function migrateAuditExportPermission(string $guardName): void
+    {
+        $old = Permission::query()->where('guard_name', $guardName)->where('name', 'DownloadCsv:AuditLog')->first();
+        if (! $old) {
+            return;
+        }
+
+        DB::transaction(function () use ($old, $guardName): void {
+            $old = Permission::query()->whereKey($old->getKey())->where('name', 'DownloadCsv:AuditLog')->lockForUpdate()->first();
+            if (! $old || $old->name !== 'DownloadCsv:AuditLog') {
+                return;
+            }
+            $new = Permission::query()->where('guard_name', $guardName)->where('name', 'DownloadExcel:AuditLog')->first();
+            if (! $new) {
+                // Keep the ID so role and direct-user grants remain attached.
+                $old->forceFill(['name' => 'DownloadExcel:AuditLog'])->save();
+
+                return;
+            }
+            $key = config('permission.column_names.permission_pivot_key') ?: 'permission_id';
+            foreach (['role_has_permissions', 'model_has_permissions'] as $name) {
+                $table = config('permission.table_names.'.$name, $name);
+                foreach (DB::table($table)->where($key, $old->getKey())->get() as $grant) {
+                    DB::table($table)->insertOrIgnore([...((array) $grant), $key => $new->getKey()]);
+                }
+            }
+            $old->delete();
+        });
+    }
+
     protected static function resourcePermissions(): array
     {
         return [
-            \App\Filament\Admin\Resources\CandidateMaintenanceSettings\CandidateMaintenanceSettingResource::class => ['viewAny', 'update'],
-            \App\Filament\Admin\Resources\GuideBooks\GuideBookResource::class => ['viewAny', 'update'],
+            CandidateMaintenanceSettingResource::class => ['viewAny', 'update'],
+            GuideBookResource::class => ['viewAny', 'update'],
             SidebarMenuResource::class => self::resourceActions()[SidebarMenuResource::class],
             NewStudentAccountResource::class => self::resourceActions()[NewStudentAccountResource::class],
             PaymentStatusListResource::class => [
@@ -412,7 +449,7 @@ class FilamentActionPermissions
             ],
             AuditLogResource::class => [
                 'viewAny',
-                'clear_data',
+                'download_excel',
             ],
         ] + collect(self::resourceActions())
             ->map(fn (array $actions, string $resource): array => array_merge(['viewAny', 'create', 'update', 'delete'], $actions))

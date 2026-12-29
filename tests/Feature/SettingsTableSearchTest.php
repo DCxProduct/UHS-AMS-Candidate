@@ -219,13 +219,13 @@ class SettingsTableSearchTest extends TestCase
             ->assertCanSeeTableRecords([$workflow])->assertCanNotSeeTableRecords([$other]);
     }
 
-    public function test_translated_audit_labels_do_not_escape_the_privileged_activity_scope(): void
+    public function test_translated_audit_labels_include_all_recorded_actor_roles_for_authorized_viewers(): void
     {
         $match = AuditLog::query()->forceCreate(['module' => 'payments', 'action' => 'verified', 'actor_name' => 'Operator', 'actor_role' => 'admin']);
         $excluded = AuditLog::query()->forceCreate(['module' => 'payments', 'action' => 'verified', 'actor_name' => 'Other', 'actor_role' => 'student']);
 
         Livewire::test(ListAuditLogs::class)->searchTable('aPpLiCaTiOn ReCeIvEd')
-            ->assertCanSeeTableRecords([$match])->assertCanNotSeeTableRecords([$excluded]);
+            ->assertCanSeeTableRecords([$match, $excluded]);
     }
 
     public function test_role_type_badges_permission_counts_and_displayed_dates_are_searchable(): void

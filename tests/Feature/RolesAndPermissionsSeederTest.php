@@ -72,7 +72,7 @@ class RolesAndPermissionsSeederTest extends TestCase
             'ViewAny:Role',
             'Delete:Role',
             'ViewAny:AuditLog',
-            'ClearData:AuditLog',
+            'DownloadExcel:AuditLog',
         ];
         $viewerPermissions = [
             'ViewAny:CustomFormEntry',
@@ -286,7 +286,7 @@ class RolesAndPermissionsSeederTest extends TestCase
             'Update:Role',
             'Delete:Role',
             'ViewAny:AuditLog',
-            'ClearData:AuditLog',
+            'DownloadExcel:AuditLog',
         ];
         $cashierOfficerPermissions = [
             'ViewAny:PaymentStatusList',
@@ -592,7 +592,7 @@ class RolesAndPermissionsSeederTest extends TestCase
                 $this->assertFalse($role->permissions->contains('name', 'Create:SystemUser'));
                 $this->assertFalse($role->permissions->contains('name', 'Update:SystemUser'));
                 $this->assertFalse($role->permissions->contains('name', 'Delete:SystemUser'));
-                $this->assertFalse($role->permissions->contains('name', 'ClearData:AuditLog'));
+                $this->assertFalse($role->permissions->contains('name', 'DownloadExcel:AuditLog'));
             } elseif ($name === 'data_entry') {
             } elseif ($name === 'data_entry') {
                 $this->assertSame(

@@ -101,7 +101,7 @@ class LocalizedDate
             return (string) $value;
         }
 
-        $formatted = self::dayMonthYear($date) . ' ' . $date->format('H:i');
+        $formatted = self::dayMonthYear($date).' '.$date->format('H:i');
 
         return app()->getLocale() === 'km'
             ? self::toKhmerDigits($formatted)
@@ -130,7 +130,7 @@ class LocalizedDate
         return $date->format('d-F-Y').' at '.$date->format('g:i A');
     }
 
-    public static function auditDateTime(mixed $value): string
+    public static function auditDateTime(mixed $value, string $format = 'd-M-Y H:i:s'): string
     {
         if (blank($value)) {
             return '-';
@@ -142,7 +142,7 @@ class LocalizedDate
             return (string) $value;
         }
 
-        return $date->format('d-M-Y H:i:s');
+        return $date->format($format);
     }
 
     protected static function parse(mixed $value): ?CarbonInterface

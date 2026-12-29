@@ -3,11 +3,14 @@
 namespace App\Filament\Admin\Resources\AuditLogs\Tables;
 
 use App\Filament\Admin\Resources\AuditLogs\AuditLogResource;
+use App\Models\AuditLog;
+use App\Support\AuditValueChanges;
 use App\Support\CaseInsensitiveSearch;
 use App\Support\LocalizedDate;
 use App\Support\TableFilterOptions;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Enums\FiltersLayout;
@@ -15,6 +18,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
 
 class AuditLogsTable
@@ -23,10 +27,30 @@ class AuditLogsTable
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNotIn('action', ['login', 'logout']))
             ->columns([
+                TextColumn::make('created_at')
+                    ->label(__('audit_logs.fields.created_at'))
+                    ->formatStateUsing(fn ($state): string => LocalizedDate::auditDateTime($state))
+                    ->searchable(query: fn (Builder $query, string $search): Builder => CaseInsensitiveSearch::applyDate($query, $query->getModel()->qualifyColumn('created_at'), $search)),
+
+                TextColumn::make('actor_name')
+                    ->label(__('audit_logs.fields.actor'))
+                    ->placeholder(__('audit_logs.values.system'))
+                    ->description(fn (AuditLog $record): ?string => $record->actor_role)
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(function (Builder $query) use ($search): void {
+                        CaseInsensitiveSearch::apply($query, 'actor_name', $search);
+                        $query->orWhere(fn (Builder $query): Builder => CaseInsensitiveSearch::apply($query, 'actor_role', $search))
+                            ->orWhere(fn (Builder $query): Builder => CaseInsensitiveSearch::apply($query, 'description', $search));
+                        if (str_contains(CaseInsensitiveSearch::normalize(__('audit_logs.values.system')), CaseInsensitiveSearch::normalize($search))) {
+                            $query->orWhere(fn (Builder $missing): Builder => $missing->whereNull('actor_name')->orWhere('actor_name', ''));
+                        }
+                    }))
+                    ->wrap(),
+
                 TextColumn::make('module')
                     ->label(__('audit_logs.fields.module'))
+                    ->description(fn (AuditLog $record): ?string => filled($record->metadata['target_id'] ?? null)
+                        ? __('audit_logs.fields.record').' #'.$record->metadata['target_id'] : null)
                     ->searchable(query: fn (Builder $query, string $search): Builder => CaseInsensitiveSearch::applyMapped($query, 'module', $search, __('audit_logs.values.modules')))
                     ->formatStateUsing(fn (?string $state): string => self::translateModule($state)),
 
@@ -36,29 +60,25 @@ class AuditLogsTable
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => self::translateAction($state))
                     ->color(fn (?string $state): string => match ($state) {
-                        'created', 'copied' => 'success',
-                        'updated', 'permissions_updated', 'reverted' => 'warning',
-                        'deleted' => 'danger',
-                        'cleared' => 'danger',
-                        'downloaded', 'notified' => 'info',
+                        'created', 'copied', 'activated', 'approved' => 'success',
+                        'updated', 'permissions_updated', 'reverted', 'deactivated' => 'warning',
+                        'deleted', 'cleared', 'rejected' => 'danger',
                         default => 'info',
                     }),
 
-                TextColumn::make('actor_name')
-                    ->label(__('audit_logs.fields.actor'))
-                    ->placeholder(__('audit_logs.values.system'))
-                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(function (Builder $query) use ($search): void {
-                        CaseInsensitiveSearch::apply($query, 'actor_name', $search);
-                        if (str_contains(CaseInsensitiveSearch::normalize(__('audit_logs.values.system')), CaseInsensitiveSearch::normalize($search))) {
-                            $query->orWhere(fn (Builder $missing): Builder => $missing->whereNull('actor_name')->orWhere('actor_name', ''));
-                        }
-                    }))
-                    ->wrap(),
+                TextColumn::make('value_changes')
+                    ->label(__('audit_logs.fields.changes'))
+                    ->getStateUsing(fn (AuditLog $record): array => AuditValueChanges::forRecord($record))
+                    ->listWithLineBreaks()
+                    ->placeholder('—')
+                    ->wrap()
+                    ->extraCellAttributes(['style' => 'min-width: 260px; max-width: 36rem; overflow-wrap: anywhere;']),
 
-                TextColumn::make('created_at')
-                    ->label(__('audit_logs.fields.created_at'))
-                    ->formatStateUsing(fn ($state): string => LocalizedDate::auditDateTime($state))
-                    ->searchable(query: fn (Builder $query, string $search): Builder => CaseInsensitiveSearch::applyDate($query, $query->getModel()->qualifyColumn('created_at'), $search)),
+                TextColumn::make('ip_address')
+                    ->label(__('audit_logs.fields.ip_address'))
+                    ->placeholder('—')
+                    ->searchable(query: fn (Builder $query, string $search): Builder => Schema::hasColumn('audit_logs', 'ip_address')
+                        ? CaseInsensitiveSearch::apply($query, 'ip_address', $search) : $query),
             ])
             ->filters([
                 Filter::make('audit_log_filters')
@@ -95,15 +115,34 @@ class AuditLogsTable
                             ->live(),
 
                         DatePicker::make('from_date')
-                            ->label(__('audit_logs.fields.created_at'))
+                            ->label(__('audit_logs.fields.from_date'))
                             ->placeholder(__('audit_logs.placeholders.date'))
-                            ->displayFormat('d-m-Y')
+                            ->displayFormat('d-M-Y')
+                            ->maxDate(Carbon::today())
+                            ->native(false),
+
+                        DatePicker::make('to_date')
+                            ->label(__('audit_logs.fields.to_date'))
+                            ->placeholder(__('audit_logs.placeholders.date'))
+                            ->displayFormat('d-M-Y')
+                            ->minDate(fn (Get $get) => $get('from_date'))
+                            ->afterOrEqual('from_date')
                             ->maxDate(Carbon::today())
                             ->native(false),
                     ])
                     ->columns(4)
                     ->columnSpanFull()
                     ->query(function (Builder $query, array $data): Builder {
+                        foreach (['from_date', 'to_date'] as $field) {
+                            if (filled($data[$field] ?? null) && ! self::validDate($data[$field])) {
+                                return $query->whereRaw('1 = 0');
+                            }
+                        }
+                        if (filled($data['from_date'] ?? null) && filled($data['to_date'] ?? null)
+                            && $data['from_date'] > $data['to_date']) {
+                            return $query->whereRaw('1 = 0');
+                        }
+
                         return $query
                             ->when(
                                 filled($data['action'] ?? null),
@@ -115,12 +154,16 @@ class AuditLogsTable
                             )
                             ->when(
                                 filled($data['from_date'] ?? null),
-                                fn (Builder $query): Builder => $query->whereDate('created_at', $data['from_date'])
+                                fn (Builder $query): Builder => $query->whereDate('created_at', '>=', $data['from_date'])
+                            )
+                            ->when(
+                                filled($data['to_date'] ?? null),
+                                fn (Builder $query): Builder => $query->whereDate('created_at', '<=', $data['to_date'])
                             );
                     }),
             ], layout: FiltersLayout::AboveContent)
             ->deferFilters(false)
-            ->filtersFormColumns(3)
+            ->filtersFormColumns(4)
             ->recordActions([])
             ->toolbarActions([]);
     }
@@ -135,6 +178,17 @@ class AuditLogsTable
         $translated = __('audit_logs.values.actions.'.$key);
 
         return $translated === 'audit_logs.values.actions.'.$key ? (string) $value : $translated;
+    }
+
+    private static function validDate(mixed $value): bool
+    {
+        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
+            return false;
+        }
+
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value;
     }
 
     protected static function translateModule(?string $value): string

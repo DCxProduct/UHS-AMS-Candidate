@@ -96,7 +96,7 @@ class OtherMenuFilterOptionsTest extends TestCase
         $this->assertSame(['TODAY-A' => 'TODAY-A'], $this->filterOptions($component, 'payment_filters.receipt_number'));
     }
 
-    public function test_audit_choices_use_other_filters_and_keep_candidate_activity_excluded(): void
+    public function test_audit_choices_use_other_filters_without_trapping_selected_values(): void
     {
         foreach ([['Payments', 'created', 'registrar'], ['Payments', 'updated', 'registrar'], ['Custom Forms', 'created', 'registrar'], ['Hidden Module', 'deleted', 'student']] as [$module, $action, $role]) {
             AuditLog::forceCreate([

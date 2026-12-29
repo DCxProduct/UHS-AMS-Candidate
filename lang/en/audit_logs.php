@@ -14,6 +14,11 @@ return [
         'before' => 'Before',
         'after' => 'After',
         'context' => 'Action details',
+        'changes' => 'Before → After',
+        'ip_address' => 'IP',
+        'from_date' => 'From date',
+        'to_date' => 'To date',
+        'record' => 'Record',
     ],
     'placeholders' => [
         'date' => 'Select date',
@@ -21,11 +26,27 @@ return [
     'buttons' => [
         'clear_data' => 'Clear Data',
         'details' => 'View details',
+        'export_excel' => 'Export Excel',
     ],
     'messages' => [
+        'excel_row_limit' => 'Too many audit records for Excel. Narrow the date range or filters.',
+        'excel_cell_limit' => 'An audit value is too long for Excel. Adjust the filters to exclude that record.',
         'clear_confirm' => 'This will permanently delete the filtered audit logs, including previously cleared records. Deleted audit history cannot be restored.',
     ],
+    'change_fields' => [
+        'role' => 'Role', 'roles' => 'Role', 'candidate_roles' => 'Candidate role',
+        'permissions' => 'Permission', 'status' => 'Status', 'review_status' => 'Review status',
+        'registration_status' => 'Application status', 'is_active' => 'Active', 'name' => 'Name',
+        'name_latin' => 'Latin name', 'name_kh' => 'Khmer name', 'candidate_id' => 'Candidate ID',
+        'phone' => 'Phone', 'email' => 'Email', 'review_note' => 'Review note', 'forms' => 'Forms',
+        'majors' => 'Majors', 'degreeLevels' => 'Degree levels', 'positions' => 'Position',
+        'allowed_custom_form_ids' => 'Allowed forms', 'allowed_users' => 'Allowed users', 'allowed_roles' => 'Allowed roles',
+    ],
     'values' => [
+        'yes' => 'Yes',
+        'no' => 'No',
+        'empty' => '(empty)',
+        'structured' => '(structured value)',
         'system' => 'System',
         'actions' => [
             'created' => 'Created',

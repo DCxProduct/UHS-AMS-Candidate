@@ -11,6 +11,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema as SchemaFacade;
 use UnitEnum;
 
@@ -59,6 +60,7 @@ class AuditLogResource extends Resource
         }
 
         return parent::getEloquentQuery()
+            ->whereNotIn('audit_logs.action', ['login', 'logout'])
             ->when(
                 MenuRecordVisibility::excludesCleared() && SchemaFacade::hasColumn('audit_logs', 'records_cleared_at'),
                 fn (Builder $query): Builder => $query->whereNull('audit_logs.records_cleared_at'),
@@ -91,6 +93,46 @@ class AuditLogResource extends Resource
     public static function canViewAny(): bool
     {
         return static::auditLogsTableExists() && static::userCanViewAuditLogs();
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
+    }
+
+    public static function canForceDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canForceDeleteAny(): bool
+    {
+        return false;
+    }
+
+    public static function canRestore(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canRestoreAny(): bool
+    {
+        return false;
     }
 
     protected static function auditLogsTableExists(): bool

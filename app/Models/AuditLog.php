@@ -14,6 +14,7 @@ class AuditLog extends Model
         'actor_id',
         'actor_name',
         'actor_role',
+        'ip_address',
         'action',
         'module',
         'description',

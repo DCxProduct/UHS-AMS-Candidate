@@ -13,6 +13,7 @@ return [
         'reset' => 'Reset',
         'delete' => 'Delete',
         'view_slip' => 'View Receipt',
+        'download_csv' => 'Export CSV',
         'download_excel' => 'Download Excel',
         'import_excel' => 'Import Excel',
         'clear_data' => 'Clear Data',

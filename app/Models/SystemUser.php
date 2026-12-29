@@ -252,6 +252,9 @@ class SystemUser extends Authenticatable implements CanResetPasswordContract, Fi
             ->get();
 
         $permissionNames = collect($this->normalizeStringArray($this->permissions))
+            // Legacy JSON mirrors must retain export access after the audit format upgrade.
+            ->map(fn (string $permission): string => strcasecmp(trim($permission), 'DownloadCsv:AuditLog') === 0
+                ? 'DownloadExcel:AuditLog' : $permission)
             ->map(fn (string $permission): ?string => $allPermissions
                 ->first(fn (Permission $candidate): bool => strcasecmp($candidate->name, $permission) === 0)
                 ?->name

@@ -13,6 +13,7 @@ return [
         'reset' => 'កំណត់ឡើងវិញ',
         'delete' => 'លុប',
         'view_slip' => 'មើលបង្កាន់ដៃ',
+        'download_csv' => 'នាំចេញ CSV',
         'download_excel' => 'ទាញយក Excel',
         'import_excel' => 'នាំចូល Excel',
         'clear_data' => 'សម្អាតទិន្នន័យ',

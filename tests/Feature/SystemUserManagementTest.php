@@ -125,11 +125,31 @@ class SystemUserManagementTest extends TestCase
         $service = app(SystemUserSpreadsheetService::class);
         foreach ([false, true] as $template) {
             $response = $service->download(SystemUser::where('phone', '010999100')->get(), template: $template);
+            $this->assertStringContainsString(
+                $template ? 'system-users-template.xlsx' : 'អ្នកប្រើប្រាស់ប្រព័ន្ធ '.now()->format('d-m-Y').'.xlsx',
+                rawurldecode($response->headers->get('Content-Disposition')),
+            );
             $audit = AuditLog::where('action', 'downloaded')->latest('id')->firstOrFail();
             $this->assertSame($template, $audit->metadata['template']);
             $this->assertSame($template ? 0 : 1, $audit->metadata['count']);
             $path = $response->getFile()->getPathname();
             try {
+                $zip = new \ZipArchive;
+                $this->assertTrue($zip->open($path));
+                $document = new \DOMDocument;
+                $this->assertTrue($document->loadXML($zip->getFromName('xl/worksheets/sheet1.xml')));
+                $zip->close();
+                $xpath = new \DOMXPath($document);
+                $xpath->registerNamespace('s', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+                $this->assertSame('A2', $xpath->evaluate('string(//s:pane[@state="frozen"]/@topLeftCell)'));
+                $this->assertSame($template ? 'A1:I1' : 'A1:J2', $xpath->evaluate('string(//s:autoFilter/@ref)'));
+                $this->assertSame('4', $xpath->evaluate('string(//s:c[@r="A1"]/@s)'));
+                $this->assertSame('34', $xpath->evaluate('string(//s:row[@r="1"]/@ht)'));
+                $this->assertSame(0, $xpath->query('//s:f')->length);
+                if (! $template) {
+                    $this->assertSame('12', $xpath->evaluate('string(//s:c[@r="A2"]/@s)'));
+                    $this->assertSame('30', $xpath->evaluate('string(//s:col[@min="10"]/@width)'));
+                }
                 $file = new UploadedFile($path, 'users.xlsx', null, null, true);
                 $rows = app(SpreadsheetRowReader::class)->read($file);
                 $this->assertSame($template ? 1 : 2, count($rows));
@@ -144,6 +164,46 @@ class SystemUserManagementTest extends TestCase
             } finally {
                 @unlink($path);
             }
+        }
+    }
+
+    public function test_export_dates_match_audit_timezone_and_format_in_both_languages_without_changing_accounts(): void
+    {
+        app(SystemUserSpreadsheetService::class)->import($this->csv([$this->row()]));
+        $staff = SystemUser::where('phone', '010999100')->sole();
+        $before = $staff->getRawOriginal();
+        $previousTimezone = date_default_timezone_get();
+        config(['app.timezone' => 'Asia/Phnom_Penh']);
+        date_default_timezone_set('UTC');
+        try {
+            $records = [];
+            foreach (['2026-12-28 06:36:00', '2026-12-27 17:00:00', '2026-12-28 05:00:00', null] as $date) {
+                $record = clone $staff;
+                $record->last_login_at = $date;
+                $record->first_name_latin = '=HYPERLINK("https://example.test")';
+                $records[] = $record;
+            }
+            foreach (['en', 'km'] as $locale) {
+                app()->setLocale($locale);
+                $response = app(SystemUserSpreadsheetService::class)->download($records);
+                $path = $response->getFile()->getPathname();
+                try {
+                    $rows = app(SpreadsheetRowReader::class)->read(new UploadedFile($path, 'users.xlsx', null, null, true));
+                    $this->assertSame(['28-Dec-2026 1:36 PM', '28-Dec-2026 12:00 AM', '28-Dec-2026 12:00 PM', ''], array_column(array_slice($rows, 1), 9));
+                    $this->assertSame('010999100', $rows[2][5]);
+                    $this->assertSame('', $rows[2][7]);
+                    $this->assertSame('=HYPERLINK("https://example.test")', $rows[2][2]);
+                    $zip = new \ZipArchive;
+                    $this->assertTrue($zip->open($path));
+                    $this->assertStringNotContainsString('<f>', $zip->getFromName('xl/worksheets/sheet1.xml'));
+                    $zip->close();
+                } finally {
+                    @unlink($path);
+                }
+            }
+            $this->assertSame($before, $staff->fresh()->getRawOriginal());
+        } finally {
+            date_default_timezone_set($previousTimezone);
         }
     }
 

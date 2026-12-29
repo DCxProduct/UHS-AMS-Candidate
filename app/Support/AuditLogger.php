@@ -58,6 +58,10 @@ class AuditLogger
             $data['actor_role'] = Str::limit(self::actorRole($actor) ?? ($integration ? 'integration' : ''), 100, '') ?: null;
         }
 
+        if (Schema::hasColumn('audit_logs', 'ip_address')) {
+            $data['ip_address'] = filter_var(request()->ip(), FILTER_VALIDATE_IP) ?: null;
+        }
+
         if (Schema::hasColumn('audit_logs', 'old_values')) {
             $data['old_values'] = self::sanitize($oldValues);
         }
@@ -165,7 +169,7 @@ class AuditLogger
         return "{$actorName} {$action} {$module}{$target}";
     }
 
-    protected static function sanitize(array $values): ?array
+    public static function sanitize(array $values): ?array
     {
         if ($values === []) {
             return null;

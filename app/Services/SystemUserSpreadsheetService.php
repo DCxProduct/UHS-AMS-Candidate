@@ -7,6 +7,7 @@ use App\Models\AccountUser;
 use App\Models\SystemUser;
 use App\Support\AuditLogger;
 use App\Support\FilamentActionPermissions;
+use App\Support\LocalizedDate;
 use App\Support\OfficialReport;
 use App\Support\SpreadsheetRowReader;
 use App\Support\SystemUsername;
@@ -36,7 +37,7 @@ final class SystemUserSpreadsheetService
                     $record->email, $record->phone,
                     implode(', ', $record->roles ?? []), '',
                     $record->is_active ? '1' : '0',
-                    $record->last_login_at?->format('d-M-Y g:i A') ?? '',
+                    $record->last_login_at ? LocalizedDate::auditDateTime($record->last_login_at, 'd-M-Y g:i A') : '',
                 ];
             }
         }
@@ -46,16 +47,19 @@ final class SystemUserSpreadsheetService
             throw new \RuntimeException('Could not create the system users spreadsheet.');
         }
 
+        $roleRows = [
+            ['role', __('system_users.fields.candidate_type')],
+            ...collect(UserTypeOptions::systemOptions())->map(fn (string $label, string $key): array => [$key, $label])->values()->all(),
+        ];
+
         try {
             OfficialReport::writeXlsx($path, [
-                ['name' => 'System Users', 'rows' => $rows, 'styledRows' => [1],
-                    'options' => ['columnWidths' => array_fill(1, count($rows[0]), 25)]],
-                ['name' => 'Roles', 'rows' => [
-                    ['role', __('system_users.fields.candidate_type')],
-                    ...collect(UserTypeOptions::systemOptions())->map(fn (string $label, string $key): array => [$key, $label])->values()->all(),
-                ], 'styledRows' => [1], 'options' => ['columnWidths' => [1 => 35, 2 => 50]]],
+                ['name' => 'System Users', 'rows' => $rows,
+                    'options' => $this->worksheetOptions($rows, array_slice([1 => 26, 2 => 26, 3 => 26, 4 => 26, 5 => 40, 6 => 22, 7 => 32, 8 => 22, 9 => 18, 10 => 30], 0, count($rows[0]), true))],
+                ['name' => 'Roles', 'rows' => $roleRows,
+                    'options' => $this->worksheetOptions($roleRows, [1 => 35, 2 => 50])],
                 ['name' => 'Instructions', 'rows' => [[__('system_users.import.help')]],
-                    'options' => ['columnWidths' => [1 => 100]]],
+                    'options' => ['columnWidths' => [1 => 100], 'defaultRowStyle' => 12, 'rowHeights' => [1 => 88]]],
             ]);
 
             AuditLogger::log(
@@ -64,13 +68,40 @@ final class SystemUserSpreadsheetService
                 metadata: ['module' => 'System Users', 'format' => 'xlsx', 'template' => $template, 'count' => count($rows) - 1],
             );
 
-            return response()->download($path, $template ? 'system-users-template.xlsx' : 'system-users-'.now()->format('Y-m-d-His').'.xlsx', [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            ])->deleteFileAfterSend(true);
+            return $template
+                ? response()->download($path, 'system-users-template.xlsx', [
+                    'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ])->deleteFileAfterSend(true)
+                : OfficialReport::excelDownload($path, 'អ្នកប្រើប្រាស់ប្រព័ន្ធ', 'system-users');
         } catch (Throwable $exception) {
             @unlink($path);
             throw $exception;
         }
+    }
+
+    private function worksheetOptions(array $rows, array $widths): array
+    {
+        $heights = [1 => 34];
+        foreach (array_slice($rows, 1, null, true) as $index => $row) {
+            $lines = 1;
+            foreach (array_values($row) as $column => $value) {
+                $wrappedLines = 0;
+                foreach (explode("\n", (string) ($value ?? '')) as $line) {
+                    $wrappedLines += max(1, (int) ceil(mb_strwidth($line, 'UTF-8') / ($widths[$column + 1] - 2)));
+                }
+                $lines = max($lines, $wrappedLines);
+            }
+            $heights[$index + 1] = min(409, max(28, $lines * 22 + 6));
+        }
+
+        return [
+            'columnWidths' => $widths,
+            'rowStyles' => [1 => 4],
+            'defaultRowStyle' => 12,
+            'rowHeights' => $heights,
+            'freezeRows' => 1,
+            'autoFilter' => 'A1:'.OfficialReport::columnName(count($rows[0])).count($rows),
+        ];
     }
 
     public function import(UploadedFile $file): int

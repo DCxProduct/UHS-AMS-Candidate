@@ -288,9 +288,11 @@ class OfficialReport
         $richTextCells = $options['richTextCells'] ?? [];
         $hasLogo = ($options['logo'] ?? false) === true;
         $printLandscape = ($options['printLandscape'] ?? false) === true;
+        $freezeRows = max(0, (int) ($options['freezeRows'] ?? 0));
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"' . ($hasLogo ? ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"' : '') . '>'
             . ($printLandscape ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '')
+            . ($freezeRows > 0 ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' . $freezeRows . '" topLeftCell="A' . ($freezeRows + 1) . '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' . ($freezeRows + 1) . '" sqref="A' . ($freezeRows + 1) . '"/></sheetView></sheetViews>' : '')
             . (filled($columnWidths) ? '<cols>' . collect($columnWidths)->map(fn (float|int $width, int $column): string => '<col min="' . $column . '" max="' . $column . '" width="' . $width . '" customWidth="1"/>')->implode('') . '</cols>' : '')
             . '<sheetData>';
 
@@ -302,7 +304,7 @@ class OfficialReport
 
             foreach (array_values($row) as $columnIndex => $value) {
                 $cell = self::columnName($columnIndex + 1) . $excelRow;
-                $styleId = $cellStyles[$cell] ?? $rowStyles[$excelRow] ?? (in_array($excelRow, $styledRows, true) ? 1 : 0);
+                $styleId = $cellStyles[$cell] ?? $rowStyles[$excelRow] ?? (in_array($excelRow, $styledRows, true) ? 1 : ($options['defaultRowStyle'] ?? 0));
                 $style = $styleId > 0 ? ' s="' . $styleId . '"' : '';
 
                 if (isset($richTextCells[$cell]) && is_array($richTextCells[$cell])) {
@@ -326,6 +328,10 @@ class OfficialReport
         }
 
         $xml .= '</sheetData>';
+
+        if (filled($options['autoFilter'] ?? null)) {
+            $xml .= '<autoFilter ref="' . self::xmlValue($options['autoFilter']) . '"/>';
+        }
 
         if (filled($mergedCells)) {
             $xml .= '<mergeCells count="' . count($mergedCells) . '">' . collect($mergedCells)->map(fn (string $range): string => '<mergeCell ref="' . $range . '"/>')->implode('') . '</mergeCells>';

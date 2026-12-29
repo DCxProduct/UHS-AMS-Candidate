@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\AuditBusinessActions;
 use App\Http\Responses\LogoutResponse;
 use App\Models\AmsPaymentRequest;
+use App\Models\AuditLog;
 use App\Models\CandidateEntranceStatistic;
 use App\Models\CandidateExitStatistic;
 use App\Models\CandidateList;
@@ -109,7 +110,15 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registerAuditLogging();
 
-        Gate::before(function ($user, string $ability): ?bool {
+        Gate::before(function ($user, string $ability, array $arguments = []): ?bool {
+            $subject = $arguments[0] ?? null;
+            if (in_array($ability, [
+                'ClearData:AuditLog', 'Create:AuditLog', 'Update:AuditLog', 'Delete:AuditLog',
+                'DeleteAny:AuditLog', 'ForceDelete:AuditLog', 'ForceDeleteAny:AuditLog', 'Restore:AuditLog', 'RestoreAny:AuditLog',
+            ], true) || (($subject instanceof AuditLog || $subject === AuditLog::class)
+                && in_array($ability, ['create', 'update', 'delete', 'deleteAny', 'forceDelete', 'forceDeleteAny', 'restore', 'restoreAny', 'clearData'], true))) {
+                return false;
+            }
             if (! $user instanceof User) {
                 return null;
             }
