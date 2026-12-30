@@ -34,7 +34,6 @@ class ListSystemUsers extends ListRecords
                 ->color('success')
                 ->authorize(fn (): bool => SystemUserResource::canCreate()
                     && FilamentActionPermissions::canForResource(SystemUserResource::class, 'import_excel'))
-                ->modalDescription(__('system_users.import.help'))
                 ->schema([
                     FileUpload::make('file')
                         ->label(__('system_users.import.file'))
